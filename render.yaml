@@ -1,0 +1,28 @@
+# One free service runs the website, the API, the WebSocket and the simulator.
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: free
+    region: singapore # closest to India
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: MONGOMS_DISABLE_POSTINSTALL # the test database is not needed here
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: ADMIN_EMAIL
+        value: admin@krikbuzz.example
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: FAN_EMAIL
+        value: fan@krikbuzz.example
+      - key: FAN_PASSWORD
+        sync: false
