@@ -1,4 +1,5 @@
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import mongoose from 'mongoose';
 import supertest from 'supertest';
 import { WebSocket } from 'ws';
@@ -62,3 +63,27 @@ export async function waitFor(check, ms = 5000) {
 }
 
 export const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+export const bearer = (token) => ({ Authorization: `Bearer ${token}` });
+
+// Stands in for the AI service. `reply` gets each request and returns what the AI "says".
+export async function startFakeAi(reply) {
+  const requests = [];
+  const ai = { reply, requests };
+  const http = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const { messages, model } = JSON.parse(body);
+    const request = { system: messages[0].content, user: messages[1].content, model };
+    requests.push(request);
+    const answer = await ai.reply(request);
+    if (answer?.status) return res.writeHead(answer.status, answer.headers).end('{}');
+    const content = typeof answer === 'string' ? answer : JSON.stringify(answer);
+    return res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+  });
+  http.listen(0);
+  await once(http, 'listening');
+  ai.settings = { baseUrl: `http://localhost:${http.address().port}`, apiKey: 'test', model: 'small', smartModel: 'big' };
+  ai.stop = () => { http.closeAllConnections(); http.close(); };
+  return ai;
+}

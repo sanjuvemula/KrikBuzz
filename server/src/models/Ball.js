@@ -21,6 +21,10 @@ const ballSchema = new mongoose.Schema({
   },
   length: String,
   zone: String,
+  commentary: {
+    type: new mongoose.Schema({ text: String, source: { type: String, enum: ['ai', 'auto'] } }, { _id: false }),
+    default: null,
+  },
   score: { runs: Number, wickets: Number, overs: String, runRate: Number, target: Number },
   inningsEnd: Boolean,
   result: String, // only on the last ball of a game

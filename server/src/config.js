@@ -5,14 +5,27 @@ function required(name) {
 }
 
 export function loadConfig() {
+  const env = process.env;
   return {
-    port: Number(process.env.PORT) || 4000,
+    port: Number(env.PORT) || 4000,
     mongoUri: required('MONGODB_URI'),
     jwtSecret: required('JWT_SECRET'),
-    ballIntervalMs: Number(process.env.BALL_INTERVAL_MS) || 2500,
+    redisUrl: env.REDIS_URL,
+    ballIntervalMs: Number(env.BALL_INTERVAL_MS) || 2500,
+    ai: {
+      baseUrl: env.AI_BASE_URL || 'https://api.groq.com/openai/v1',
+      apiKey: env.AI_API_KEY,
+      model: env.AI_MODEL || 'openai/gpt-oss-20b',
+      smartModel: env.AI_SMART_MODEL || env.AI_MODEL || 'openai/gpt-oss-120b',
+    },
+    push: {
+      publicKey: env.VAPID_PUBLIC_KEY,
+      privateKey: env.VAPID_PRIVATE_KEY,
+      contact: env.VAPID_CONTACT || 'mailto:admin@krikbuzz.example',
+    },
     testUsers: [
-      { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD, name: 'Match Admin', role: 'admin' },
-      { email: process.env.FAN_EMAIL, password: process.env.FAN_PASSWORD, name: 'Demo Fan', role: 'fan' },
+      { email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD, name: 'Match Admin', role: 'admin' },
+      { email: env.FAN_EMAIL, password: env.FAN_PASSWORD, name: 'Demo Fan', role: 'fan' },
     ],
   };
 }

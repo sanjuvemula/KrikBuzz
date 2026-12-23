@@ -4,14 +4,20 @@ import { parseSince } from '../lib/parseSince.js';
 
 const PING_EVERY_MS = 30_000;
 const MAX_UNSENT_BYTES = 1_000_000;
+const COUNT_EVERY_MS = 1000;
+const OTHER_SERVER_GONE_MS = 15_000;
 
 // Keeps a list of connected fans for each match and sends them every ball.
 export class Hub {
-  constructor(matches) {
+  constructor(matches, bus) {
     this.matches = matches;
+    this.bus = bus;
+    this.otherCounts = new Map(); // fans connected to other servers
+    this.sentCounts = new Map();
     this.fans = new Map([...matches.keys()].map((id) => [id, new Set()]));
     this.server = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
     this.pingTimer = setInterval(() => this.dropDeadConnections(), PING_EVERY_MS);
+    this.countTimer = setInterval(() => this.sendFanCounts(), COUNT_EVERY_MS);
   }
 
   // Runs before the WebSocket opens, so bad requests get a normal HTTP error.
@@ -44,14 +50,10 @@ export class Hub {
 
     ws.on('pong', () => { fan.alive = true; });
     ws.on('error', () => ws.terminate());
-    ws.on('close', () => {
-      room.delete(fan);
-      this.sendFanCount(match.id);
-    });
+    ws.on('close', () => room.delete(fan));
 
     // 1. Join first, so a ball bowled during the next step lands in `waiting`.
     room.add(fan);
-    this.sendFanCount(match.id);
     try {
       // 2. Send every ball the fan missed, oldest first.
       const missed = await ballsAfter(match.id, fan.lastSeq);
@@ -60,6 +62,7 @@ export class Hub {
       fan.waiting.forEach(({ seq, text }) => sendBall(fan, seq, text));
       fan.waiting = null; // 4. From here on, live.
       sendText(fan, JSON.stringify({ type: 'ready', lastSeq: fan.lastSeq }));
+      sendText(fan, JSON.stringify({ type: 'fans', count: this.fanCount(match.id) }));
     } catch (error) {
       console.error('Replay failed:', error.message);
       ws.close(1011, 'Could not load missed balls'); // the browser will try again
@@ -80,14 +83,33 @@ export class Hub {
     for (const fan of this.fans.get(matchId)) sendText(fan, text);
   }
 
-  // Many fans can join together, so the count goes out at most once a second.
-  sendFanCount(matchId) {
-    this.countTimers ??= new Map();
-    if (this.closed || this.countTimers.has(matchId)) return;
-    this.countTimers.set(matchId, setTimeout(() => {
-      this.countTimers.delete(matchId);
-      this.broadcast(matchId, { type: 'fans', count: this.fans.get(matchId).size });
-    }, 1000));
+  // The same, but also for fans connected to other servers.
+  tellEveryone(matchId, message) {
+    this.broadcast(matchId, message);
+    this.bus.send('message', { matchId, message });
+  }
+
+  fanCount(matchId) {
+    let count = this.fans.get(matchId).size;
+    for (const other of this.otherCounts.values()) {
+      if (Date.now() - other.at < OTHER_SERVER_GONE_MS) count += other.counts[matchId] ?? 0;
+    }
+    return count;
+  }
+
+  rememberOtherCount(serverId, counts) {
+    this.otherCounts.set(serverId, { counts, at: Date.now() });
+  }
+
+  // Many fans can join together, so the count goes out once a second, and only if it changed.
+  sendFanCounts() {
+    this.bus.send('fans', Object.fromEntries([...this.fans].map(([id, room]) => [id, room.size])));
+    for (const matchId of this.fans.keys()) {
+      const count = this.fanCount(matchId);
+      if (this.sentCounts.get(matchId) === count) continue;
+      this.sentCounts.set(matchId, count);
+      this.broadcast(matchId, { type: 'fans', count });
+    }
   }
 
   // A phone that loses network never says goodbye. No answer to a ping means it is gone.
@@ -105,9 +127,8 @@ export class Hub {
   }
 
   close() {
-    this.closed = true;
     clearInterval(this.pingTimer);
-    this.countTimers?.forEach((timer) => clearTimeout(timer));
+    clearInterval(this.countTimer);
     for (const room of this.fans.values()) for (const fan of room) fan.ws.close(1001, 'Server restarting');
     this.server.close();
   }

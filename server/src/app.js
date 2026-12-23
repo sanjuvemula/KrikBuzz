@@ -12,7 +12,7 @@ import { matchRoutes } from './routes/matches.js';
 const CLIENT = fileURLToPath(new URL('../../client/dist', import.meta.url));
 const STUCK_AFTER_MS = 20_000;
 
-export function createApp({ jwtSecret, matches }) {
+export function createApp({ jwtSecret, matches, hub, bus, llm, push }) {
   const app = express();
   const auth = createAuth(jwtSecret);
 
@@ -34,7 +34,8 @@ export function createApp({ jwtSecret, matches }) {
   });
 
   app.use('/api/auth', authRoutes(auth));
-  app.use('/api/matches', matchRoutes(auth, matches));
+  app.use('/api/matches', matchRoutes(auth, { matches, hub, bus, llm }));
+  app.get('/api/push-key', (req, res) => res.json({ publicKey: push.enabled ? push.publicKey : null }));
   app.use('/api', () => { throw new HttpError(404, 'No such endpoint'); });
 
   // The website is served from here too, so the API, WebSocket and pages share one link.

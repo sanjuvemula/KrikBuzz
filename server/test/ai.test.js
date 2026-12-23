@@ -1,0 +1,198 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyBall, buildInnings, createInnings, isInningsOver, scoreLine } from '../../shared/scoring.js';
+import { REFUSAL, writeAnswer } from '../src/ai/ask.js';
+import { isSafeLine, kindOfBall } from '../src/ai/commentary.js';
+import { FACTS } from '../src/ai/facts.js';
+import { numbersIn, onlyUsesNumbersFrom } from '../src/ai/checks.js';
+import { isGoodRewrite, plainSummary } from '../src/ai/summary.js';
+import { nextDelivery } from '../src/cricket/delivery.js';
+import { TEAMS } from '../src/cricket/teams.js';
+import { Ball } from '../src/models/Ball.js';
+import { connectFan, startFakeAi, startTestServer, waitFor } from './helpers.js';
+
+let server;
+let ai;
+const NOTHING = () => ({});
+beforeEach(async () => {
+  ai = await startFakeAi(NOTHING);
+  server = await startTestServer({ ai: ai.settings });
+});
+afterEach(async () => {
+  await server?.stop();
+  ai.stop();
+});
+
+const ask = async (question) => (await server.api.post('/api/matches/demo/ask').send({ question }).expect(200)).body;
+const allBalls = () => Ball.find({ matchId: 'demo' }).sort({ seq: 1 }).lean();
+
+describe('numbers', () => {
+  it('finds digits and number words', () => {
+    expect(numbersIn('45 off 20, a fifty with two sixes and a hat-trick')).toEqual(['45', '20', '50', '2', '6', '3']);
+    expect(onlyUsesNumbersFrom('He made 45', 'Satam 45 off 20')).toBe(true);
+    expect(onlyUsesNumbersFrom('He made 46', 'Satam 45 off 20')).toBe(false);
+  });
+});
+
+describe('commentary', () => {
+  it('sends every ball with a line at once, even while the AI is stuck', async () => {
+    ai.reply = () => new Promise(() => {});
+    const started = Date.now();
+    await server.bowl(20);
+    expect(Date.now() - started).toBeLessThan(2000);
+    const balls = await allBalls();
+    expect(balls.every((ball) => ball.commentary.source === 'auto' && ball.commentary.text.length > 3)).toBe(true);
+  });
+
+  it('puts real names into AI lines, reuses them, and sends the better line later', async () => {
+    ai.reply = ({ user }) => (user.startsWith('Delivery') ? { lines: ['{bowler} runs in hard and {batter} is ready for it.'] } : {});
+    const fan = await connectFan(`${server.wsUrl}?matchId=demo`);
+    await server.bowl(1);
+    await waitFor(() => fan.messages.some((message) => message.type === 'commentary'));
+    const [ball] = await allBalls();
+    const expected = { text: `${ball.bowler} runs in hard and ${ball.striker} is ready for it.`, source: 'ai' };
+    expect(fan.messages.find((message) => message.type === 'commentary')).toEqual({ type: 'commentary', ballSeq: 1, commentary: expected });
+    expect(ball.commentary).toEqual(expected);
+
+    await server.bowl(200);
+    const balls = await allBalls();
+    const kinds = new Set(balls.map(kindOfBall));
+    expect(ai.requests.filter(({ user }) => user.startsWith('Delivery')).length).toBeLessThanOrEqual(kinds.size);
+    expect(balls.slice(-50).filter((one) => one.commentary.source === 'ai').length).toBeGreaterThan(30);
+    expect(balls.every((one) => !one.commentary.text.includes('{'))).toBe(true);
+    fan.ws.close();
+  });
+
+  it('throws away lines that say something the ball does not prove', () => {
+    const slots = ['batter', 'bowler', 'zone'];
+    const ok = (line, kind = 'four, full') => isSafeLine(line, kind, slots);
+    expect(ok('{batter} drives {bowler} through {zone} for four.')).toBe(true);
+    expect(ok('{batter} finds the rope, too good for {bowler}.')).toBe(true);
+    const bad = [
+      '{batter} brings up his fifty with a lovely four.', '{batter} moves to 45 with that four.', 'Kohli would love that one, {batter}.',
+      'That is just like Kohli from {batter}.', '{batter} is caught in the deep off {bowler}.', '{captain} claps for {batter} out there.',
+      'What a glorious shot that was, simply superb.', '{batter} hits a six over {zone}!', '{batter}', '<b>{batter}</b> hits it hard and far.', 42, null,
+    ];
+    for (const line of bad) expect(ok(line), String(line)).toBe(false);
+    expect(ok('{batter} clears the rope off {bowler}.', 'single, full')).toBe(false);
+    expect(isSafeLine('{fielder} takes it cleanly, {batter} is gone.', 'caught, short', ['batter', 'bowler', 'fielder'])).toBe(true);
+  });
+});
+
+describe('ask the match', () => {
+  it('answers plain questions from stored balls without the AI', async () => {
+    await server.bowl(50);
+    const askedAi = () => ai.requests.filter(({ system }) => system.startsWith('You sort questions')).length;
+    const balls = (await allBalls()).filter((ball) => ball.game === server.match.game);
+    const batters = buildInnings(balls).flatMap((innings) => innings.batters);
+    const most = Math.max(...batters.map((batter) => batter.runs));
+    const { answer, answered } = await ask('Who is the top scorer?');
+    expect(answered).toBe(true);
+    const leaders = batters.filter((batter) => batter.runs === most);
+    for (const { name, runs, balls: faced } of leaders) {
+      expect(answer).toContain(name);
+      expect(answer).toContain(String(runs));
+      expect(answer).toContain(String(faced));
+    }
+    for (const question of ['What is the score?', 'who has the most wickets', "What's the run rate right now?", 'last wicket?', 'how many sixes',
+      'Who is batting?', 'who won', `How many runs has ${balls[0].striker} scored?`, `${balls[0].striker.split(' ')[1]} score`, 'runs in over 1', 'target?']) {
+      expect((await ask(question)).answered, question).toBe(true);
+    }
+    expect(askedAi()).toBe(0);
+  });
+
+  it('lets the AI choose the facts, but never the words or numbers', async () => {
+    await server.bowl(20);
+    ai.reply = () => ({ facts: [{ fact: 'top_scorer', team: null }], answer: 'Kohli scored 999' });
+    const { answer } = await ask('sabse zyada run kisne banaye?');
+    expect(answer).toMatch(/top scorer/);
+    expect(answer).not.toMatch(/999|Kohli/);
+    expect(answer).toBe((await ask('top scorer')).answer);
+    expect(ai.requests.at(-1)).toMatchObject({ model: 'big' });
+  });
+
+  it('refuses what the data cannot answer', async () => {
+    await server.bowl(20);
+    const refused = { answer: REFUSAL, answered: false };
+    ai.reply = () => ({ facts: [] });
+    for (const question of ['What is the weather?', 'Who will win the World Cup?', 'top scorer in the 2011 world cup']) {
+      expect(await ask(question)).toEqual(refused);
+    }
+    for (const reply of [{ facts: [{ fact: 'player', player: 'Virat Kohli' }] }, { facts: [{ fact: 'weather' }] }, { facts: [{ fact: 'constructor' }] },
+      { facts: [{ fact: 'player' }] }, { facts: 'top_scorer' }, { facts: [{ fact: 'top_scorer', team: 'India' }] },
+      { facts: [{ fact: 'top_scorer', player: 'Virat Kohli' }] }, { facts: [{ fact: 'score' }, { fact: 'weather' }] }, 'nonsense', { status: 500 }]) {
+      ai.reply = () => reply;
+      expect(await ask('How many runs did Kohli make?'), JSON.stringify(reply)).toEqual(refused);
+    }
+  });
+
+  it('checks the question', async () => {
+    await server.api.post('/api/matches/demo/ask').send({}).expect(400);
+    await server.api.post('/api/matches/demo/ask').send({ question: 'x'.repeat(201) }).expect(400);
+  });
+
+  it('has an answer for every fact at every moment of a match', async () => {
+    const teams = TEAMS.slice(0, 2);
+    const player = teams[0].players[0];
+    for (let run = 0; run < 5; run += 1) {
+      const balls = [];
+      const innings = createInnings({ number: 1, battingTeam: teams[0].name, bowlingTeam: teams[1].name });
+      while (!isInningsOver(innings)) {
+        const ball = { innings: 1, battingTeam: teams[0].name, bowlingTeam: teams[1].name, ...nextDelivery(innings, ...teams) };
+        applyBall(innings, ball);
+        balls.push({ ...ball, score: scoreLine(innings), inningsEnd: isInningsOver(innings) });
+        const game = { balls, teams, innings: buildInnings(balls), previousResult: null };
+        for (const fact of Object.keys(FACTS)) {
+          const answer = writeAnswer([{ fact, player }], game);
+          expect(answer, fact).toBeTruthy();
+          expect(answer, fact).not.toMatch(/undefined|null|NaN|Infinity/);
+        }
+      }
+    }
+  });
+});
+
+describe('innings summary', () => {
+  const finishInnings = async () => { do await server.match.bowl(); while (!server.match.lastBall.inningsEnd); };
+  const summaries = async () => (await server.api.get('/api/matches/demo/summaries').expect(200)).body.summaries;
+
+  it('writes 3 highlights from the data when an innings ends', async () => {
+    const fan = await connectFan(`${server.wsUrl}?matchId=demo`);
+    await finishInnings();
+    await waitFor(() => fan.messages.some((message) => message.type === 'summary'));
+    const [summary] = await summaries();
+    const plain = plainSummary(await allBalls());
+    expect(summary).toMatchObject({ game: 1, innings: 1, source: 'auto', headline: plain.headline });
+    expect(summary.highlights).toEqual(plain.highlights.map((item) => item.text));
+    expect(summary.highlights).toHaveLength(3);
+    fan.ws.close();
+  });
+
+  it('checks every number and name in a rewrite, in both directions', () => {
+    const fact = 'Dhruv Satam top scored with 40 off 23 balls';
+    const good = (text) => isGoodRewrite(text, fact, ['Dhruv Satam']);
+    expect(good('A classy 40 off 23 balls from Dhruv Satam lit up the innings')).toBe(true);
+    expect(good('Dhruv Satam smashed 40 off 23 balls with 5 sixes')).toBe(false); // added
+    expect(good('Dhruv Satam made a brilliant 40')).toBe(false); // left out
+    expect(good('Dhruv Satam made 40 off 23 balls, his third fifty')).toBe(false); // in words
+    expect(good('Dhruv Satam outshone Vikram Rao with 40 off 23 balls')).toBe(false); // new name
+    expect(good('Kohli would clap for Dhruv Satam and his 40 off 23 balls')).toBe(false);
+  });
+
+  it('keeps honest rewrites and drops the ones that change a number or a name', async () => {
+    ai.reply = ({ system, user }) => {
+      if (!system.includes('reword')) return {};
+      const { headline, highlights } = JSON.parse(user);
+      return {
+        headline: `What an innings! ${headline}`,
+        highlights: [`${highlights[0]}, a joy to watch`, highlights[1].replace(/\d+/, '99'), highlights[2].replace(/bowled by .*?,/, 'bowled by Bumrah,')],
+      };
+    };
+    await finishInnings();
+    await vi.waitFor(async () => expect(await summaries()).toHaveLength(1));
+    const [summary] = await summaries();
+    const plain = plainSummary(await allBalls()).highlights.map((item) => item.text);
+    expect(summary.source).toBe('ai');
+    expect(summary.headline).toMatch(/^What an innings!/);
+    expect(summary.highlights).toEqual([`${plain[0]}, a joy to watch`, plain[1], plain[2]]);
+  });
+});

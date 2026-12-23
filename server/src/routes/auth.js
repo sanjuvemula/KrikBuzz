@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
+import { hasBlockedWord } from '../ai/moderation.js';
 import { User, publicUser } from '../models/User.js';
 import { HttpError, parseBody } from '../lib/httpError.js';
 import { checkPassword, hashPassword } from '../lib/passwords.js';
@@ -8,7 +9,9 @@ import { checkPassword, hashPassword } from '../lib/passwords.js';
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email'));
 const signupBody = z.object({
   email,
-  name: z.string().trim().min(1, 'Enter your name').max(40),
+  // Names show up in chat and on the leaderboard.
+  name: z.string().trim().min(1, 'Enter your name').max(40)
+    .refine((value) => !hasBlockedWord(value), 'Choose another name'),
   // bcrypt ignores everything after 72 bytes, so longer passwords are refused.
   password: z.string().min(6, 'Use at least 6 characters')
     .refine((value) => Buffer.byteLength(value) <= 72, 'Use at most 72 characters'),

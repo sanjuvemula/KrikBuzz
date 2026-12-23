@@ -154,3 +154,12 @@ export const scoreLine = (innings) => ({
   runRate: runRate(innings.runs, innings.legalBalls),
   target: innings.target,
 });
+
+// The next over that has not started, worked out from the newest ball.
+export function nextOver(ball) {
+  if (!ball) return { game: 1, innings: 1, over: 1 };
+  const { game, innings, over } = ball;
+  if (ball.result) return { game: game + 1, innings: 1, over: 1 };
+  if (!ball.inningsEnd && over < OVERS_PER_INNINGS) return { game, innings, over: over + 1 };
+  return innings === 1 ? { game, innings: 2, over: 1 } : { game: game + 1, innings: 1, over: 1 };
+}

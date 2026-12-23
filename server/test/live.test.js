@@ -78,8 +78,8 @@ it('still announces a ball that another copy of the server saved first', async (
   await twin.bowl();
   await twin.bowl();
   await server.bowl(2);
-  await waitFor(() => fan.balls().length === 3);
-  expect(seqs(fan.balls())).toEqual([6, 7, 8]);
+  await waitFor(() => fan.balls().length === 4);
+  expect(seqs(fan.balls())).toEqual([6, 7, 8, 9]);
   fan.ws.close();
 });
 
