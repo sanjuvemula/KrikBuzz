@@ -1,0 +1,133 @@
+import { WebSocketServer } from 'ws';
+import { ballsAfter } from '../models/Ball.js';
+import { parseSince } from '../lib/parseSince.js';
+
+const PING_EVERY_MS = 30_000;
+const MAX_UNSENT_BYTES = 1_000_000;
+
+// Keeps a list of connected fans for each match and sends them every ball.
+export class Hub {
+  constructor(matches) {
+    this.matches = matches;
+    this.fans = new Map([...matches.keys()].map((id) => [id, new Set()]));
+    this.server = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
+    this.pingTimer = setInterval(() => this.dropDeadConnections(), PING_EVERY_MS);
+  }
+
+  // Runs before the WebSocket opens, so bad requests get a normal HTTP error.
+  handleUpgrade(request, socket, head) {
+    socket.on('error', () => socket.destroy());
+    let url;
+    try {
+      url = new URL(request.url, 'http://localhost');
+    } catch {
+      return refuse(socket, '400 Bad Request');
+    }
+    if (url.pathname !== '/ws') return refuse(socket, '404 Not Found');
+    const match = this.matches.get(url.searchParams.get('matchId'));
+    if (!match) return refuse(socket, '404 Not Found');
+    const since = parseSince(url.searchParams.get('since'));
+    if (since === null) return refuse(socket, '400 Bad Request');
+    this.server.handleUpgrade(request, socket, head, (ws) => this.join(ws, match, since));
+  }
+
+  async join(ws, match, since) {
+    const fan = {
+      ws,
+      alive: true,
+      // A number from the future (say, after the database was reset) would hide every
+      // new ball, so it is brought back to the newest real one.
+      lastSeq: Math.min(since, match.lastSeq),
+      waiting: [], // live balls that arrive while we are still reading old ones
+    };
+    const room = this.fans.get(match.id);
+
+    ws.on('pong', () => { fan.alive = true; });
+    ws.on('error', () => ws.terminate());
+    ws.on('close', () => {
+      room.delete(fan);
+      this.sendFanCount(match.id);
+    });
+
+    // 1. Join first, so a ball bowled during the next step lands in `waiting`.
+    room.add(fan);
+    this.sendFanCount(match.id);
+    try {
+      // 2. Send every ball the fan missed, oldest first.
+      const missed = await ballsAfter(match.id, fan.lastSeq);
+      missed.forEach((ball) => sendBall(fan, ball.seq, encodeBall(ball)));
+      // 3. Then the ones that arrived meanwhile. sendBall skips any already sent.
+      fan.waiting.forEach(({ seq, text }) => sendBall(fan, seq, text));
+      fan.waiting = null; // 4. From here on, live.
+      sendText(fan, JSON.stringify({ type: 'ready', lastSeq: fan.lastSeq }));
+    } catch (error) {
+      console.error('Replay failed:', error.message);
+      ws.close(1011, 'Could not load missed balls'); // the browser will try again
+    }
+  }
+
+  broadcastBall(ball) {
+    const text = encodeBall(ball); // written once, however many fans there are
+    for (const fan of this.fans.get(ball.matchId)) {
+      if (fan.waiting) fan.waiting.push({ seq: ball.seq, text });
+      else sendBall(fan, ball.seq, text);
+    }
+  }
+
+  // For messages that are not balls. They never carry a "seq".
+  broadcast(matchId, message) {
+    const text = JSON.stringify(message);
+    for (const fan of this.fans.get(matchId)) sendText(fan, text);
+  }
+
+  // Many fans can join together, so the count goes out at most once a second.
+  sendFanCount(matchId) {
+    this.countTimers ??= new Map();
+    if (this.closed || this.countTimers.has(matchId)) return;
+    this.countTimers.set(matchId, setTimeout(() => {
+      this.countTimers.delete(matchId);
+      this.broadcast(matchId, { type: 'fans', count: this.fans.get(matchId).size });
+    }, 1000));
+  }
+
+  // A phone that loses network never says goodbye. No answer to a ping means it is gone.
+  dropDeadConnections() {
+    for (const room of this.fans.values()) {
+      for (const fan of room) {
+        if (!fan.alive) {
+          fan.ws.terminate();
+          continue;
+        }
+        fan.alive = false;
+        fan.ws.ping();
+      }
+    }
+  }
+
+  close() {
+    this.closed = true;
+    clearInterval(this.pingTimer);
+    this.countTimers?.forEach((timer) => clearTimeout(timer));
+    for (const room of this.fans.values()) for (const fan of room) fan.ws.close(1001, 'Server restarting');
+    this.server.close();
+  }
+}
+
+const encodeBall = (ball) => JSON.stringify({ type: 'ball', ...ball });
+
+function sendBall(fan, seq, text) {
+  if (seq <= fan.lastSeq) return;
+  fan.lastSeq = seq;
+  sendText(fan, text);
+}
+
+function sendText({ ws }, text) {
+  if (ws.readyState !== ws.OPEN) return;
+  // A very slow phone would fill our memory. Cut it off: it reconnects and catches up.
+  if (ws.bufferedAmount > MAX_UNSENT_BYTES) ws.terminate();
+  else ws.send(text);
+}
+
+function refuse(socket, status) {
+  socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+}
