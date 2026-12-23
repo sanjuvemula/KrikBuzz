@@ -1,0 +1,123 @@
+import { useCallback, useEffect, useState } from 'react';
+import { nextOver } from '../../../shared/scoring.js';
+import { api } from '../lib/api.js';
+
+const BUCKETS = ['0-5', '6-10', '11+'];
+const sameOver = (a, b) => a.game === b.game && a.innings === b.innings && a.over === b.over;
+
+export default function PredictPanel({ live, user, askToLogIn }) {
+  const { match, balls, leaderboard, status } = live;
+  const [mine, setMine] = useState([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const last = balls.at(-1);
+  const next = nextOver(last);
+  const placed = mine.find((one) => sameOver(one, next));
+  const base = `/matches/${match.id}`;
+
+  const loadMine = useCallback(async () => {
+    if (!user) return setMine([]);
+    const { predictions } = await api(`${base}/predictions/me`);
+    return setMine(predictions);
+  }, [user, base]);
+
+  // Runs again whenever the live leaderboard changes, because then an over was scored.
+  useEffect(() => { loadMine().catch(() => {}); }, [loadMine, leaderboard]);
+  useEffect(() => setError(''), [next.game, next.innings, next.over]);
+
+  async function predict(bucket) {
+    if (!user) return askToLogIn();
+    setBusy(true);
+    setError('');
+    try {
+      const { prediction } = await api(`${base}/predictions`, { method: 'POST', body: { ...next, bucket } });
+      return setMine((old) => [prediction, ...old.filter((one) => one.id !== prediction.id)]);
+    } catch (problem) {
+      return setError(problem.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <section>
+        <h3 id="predict-title">How many runs in over {next.over}?</h3>
+        <p className="soft">
+          {whichInnings(next, last)} Locks when the over starts. 10 points for the right answer, 3 for the one beside it.
+        </p>
+        <div className="buckets" role="group" aria-labelledby="predict-title">
+          {BUCKETS.map((bucket) => (
+            <button
+              key={bucket} type="button" disabled={busy || Boolean(placed) || status !== 'live'}
+              aria-pressed={placed?.bucket === bucket} onClick={() => predict(bucket)}
+            >
+              {bucket}
+            </button>
+          ))}
+        </div>
+        <p role="status">
+          {placed && `You picked ${placed.bucket}. Your points come when the over ends.`}
+          {!placed && status !== 'live' && 'Predictions open again when you are back online.'}
+          {!placed && status === 'live' && !user && 'Log in to play. Pick an answer to start.'}
+        </p>
+        {error && <p className="form-error" role="alert">{error}</p>}
+      </section>
+
+      {mine.length > 0 && (
+        <section>
+          <h3>Your last predictions</h3>
+          <ul className="rows">
+            {mine.slice(0, 5).map((one) => (
+              <li key={one.id}>
+                <span>Over {one.over}, innings {one.innings}<small>You picked {one.bucket}. {outcome(one)}</small></span>
+                <strong>{one.points === null ? 'Waiting' : `+${one.points}`}</strong>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <Leaderboard rows={leaderboard} user={user} />
+    </div>
+  );
+}
+
+function whichInnings(next, last) {
+  if (next.game !== last.game) return 'This is the first over of the next match.';
+  if (next.innings !== last.innings) return `${last.bowlingTeam} start their innings with this over.`;
+  return `${last.battingTeam} are batting.`;
+}
+
+function outcome({ points, runs }) {
+  if (points === null) return 'The over isn’t finished.';
+  if (runs === null) return 'The over was never bowled.';
+  return `It went for ${runs}.`;
+}
+
+function Leaderboard({ rows, user }) {
+  return (
+    <section>
+      <h3>Leaderboard</h3>
+      {!rows && <p className="soft">Loading the leaderboard…</p>}
+      {rows?.length === 0 && <p className="soft">Nobody has predicted yet. Pick an answer above and take first place.</p>}
+      {rows?.length > 0 && (
+        <table>
+          <caption className="soft">Points from the last 7 days</caption>
+          <thead>
+            <tr><th scope="col">Fan</th><th scope="col">Right</th><th scope="col">Points</th></tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, 20).map((row) => (
+              <tr key={row.userId} className={row.userId === user?.id ? 'me' : undefined}>
+                <th scope="row">{row.rank}. {row.name}{row.userId === user?.id && ' (you)'}</th>
+                <td>{row.correct} of {row.predictions}</td>
+                <td><strong>{row.points}</strong></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}

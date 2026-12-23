@@ -1,4 +1,4 @@
-import { describeBall } from '../lib/describeBall.js';
+import { describeBall } from '../../../shared/describe.js';
 
 // Screen readers hear wickets, the score after each over, and results. Reading out
 // every ball would never stop talking.

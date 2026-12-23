@@ -1,8 +1,7 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 
 // Tabs that follow the usual keyboard rules: arrow keys move, Tab goes into the content.
-export default function Tabs({ tabs }) {
-  const [active, setActive] = useState(tabs[0].id);
+export default function Tabs({ tabs, active, onChange }) {
   const list = useRef(null);
 
   function onKeyDown(event) {
@@ -10,13 +9,12 @@ export default function Tabs({ tabs }) {
     if (!step) return;
     const index = tabs.findIndex((tab) => tab.id === active);
     const next = (index + step + tabs.length) % tabs.length;
-    setActive(tabs[next].id);
+    onChange(tabs[next].id);
     list.current.children[next].focus();
   }
 
-  const current = tabs.find((tab) => tab.id === active);
   return (
-    <section className="panel">
+    <section className="panel" aria-label="Match details">
       <div className="tabs" role="tablist" aria-label="Match details" ref={list} onKeyDown={onKeyDown}>
         {tabs.map((tab) => (
           <button
@@ -25,17 +23,22 @@ export default function Tabs({ tabs }) {
             role="tab"
             id={`tab-${tab.id}`}
             aria-selected={tab.id === active}
-            aria-controls="tab-content"
+            aria-controls={`panel-${tab.id}`}
             tabIndex={tab.id === active ? 0 : -1}
-            onClick={() => setActive(tab.id)}
+            onClick={() => onChange(tab.id)}
           >
             {tab.label}
           </button>
         ))}
       </div>
-      <div role="tabpanel" id="tab-content" aria-labelledby={`tab-${active}`} tabIndex={0}>
-        {current.content}
-      </div>
+      {tabs.map((tab) => (
+        <div
+          key={tab.id} role="tabpanel" id={`panel-${tab.id}`} aria-labelledby={`tab-${tab.id}`}
+          tabIndex={0} hidden={tab.id !== active}
+        >
+          {(tab.id === active || tab.keep) && tab.content}
+        </div>
+      ))}
     </section>
   );
 }

@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { formatOvers, OVERS_PER_INNINGS, runRate } from '../../../shared/scoring.js';
-import { ballKind, ballMark } from '../lib/describeBall.js';
+import { ballKind, ballMark } from '../../../shared/describe.js';
+import { api } from '../lib/api.js';
 
 const TOTAL_BALLS = OVERS_PER_INNINGS * 6;
 
-export default function Scoreboard({ match, innings, balls, fans, status }) {
+export default function Scoreboard({ live, innings, isAdmin }) {
+  const { match, balls, fans, status, savedAt } = live;
   const last = balls.at(-1);
   const now = innings.at(-1);
   const thisOver = balls.filter((ball) =>
@@ -13,11 +16,11 @@ export default function Scoreboard({ match, innings, balls, fans, status }) {
     <section className="board" aria-label="Live score">
       <div className="board-top">
         <h2>{now.battingTeam}</h2>
-        <Connection status={status} />
+        <Connection status={status} savedAt={savedAt} />
       </div>
 
       <p className="visually-hidden">{`${now.runs} for ${now.wickets} after ${formatOvers(now.legalBalls)} overs`}</p>
-      <div className="score" aria-hidden="true">
+      <div className="score" aria-hidden="true" data-digits={`${now.runs}${now.wickets}`.length}>
         <Plates value={now.runs} />
         <span className="slash">/</span>
         <Plates value={now.wickets} />
@@ -29,17 +32,20 @@ export default function Scoreboard({ match, innings, balls, fans, status }) {
 
       <p className="situation">{last.result ?? situation(now, innings[0])}</p>
 
-      <ol className="this-over" aria-label={`Over ${last.over}`}>
-        {thisOver.map((ball) => (
-          <li key={ball.seq} className={`mark ${ballKind(ball)}`}>{ballMark(ball)}</li>
-        ))}
-      </ol>
+      <div className="board-detail">
+        <ol className="this-over" aria-label={`Over ${last.over}`}>
+          {thisOver.map((ball) => (
+            <li key={ball.seq} className={`mark ${ballKind(ball)}`}>{ballMark(ball)}</li>
+          ))}
+        </ol>
 
-      <Players now={now} last={last} />
-      <p className="board-foot">
-        {match.title}, match {last.game}
-        {fans !== null && <span>{fans} {fans === 1 ? 'fan' : 'fans'} watching</span>}
-      </p>
+        <Players now={now} last={last} />
+        <p className="board-foot">
+          {match.title}, match {last.game}
+          {fans !== null && status === 'live' && <span>{fans} {fans === 1 ? 'fan' : 'fans'} watching</span>}
+        </p>
+        {isAdmin && <BowlButton matchId={match.id} />}
+      </div>
     </section>
   );
 }
@@ -84,11 +90,30 @@ function Players({ now, last }) {
   );
 }
 
-function Connection({ status }) {
-  const live = status === 'live';
+function Connection({ status, savedAt }) {
+  const time = savedAt && new Date(savedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const text = {
+    live: 'Live',
+    offline: `Offline. Score from ${time}`,
+  }[status] ?? 'Reconnecting. You won’t miss a ball';
+  return <p className={`connection ${status === 'live' ? 'is-live' : ''}`} role="status">{text}</p>;
+}
+
+// Only admins see this, and the server checks it again.
+function BowlButton({ matchId }) {
+  const [error, setError] = useState('');
+  async function bowl() {
+    setError('');
+    try {
+      await api(`/matches/${matchId}/simulate`, { method: 'POST', body: { balls: 1 } });
+    } catch (problem) {
+      setError(problem.message);
+    }
+  }
   return (
-    <p className={`connection ${live ? 'is-live' : ''}`} role="status">
-      {live ? 'Live' : 'Reconnecting. You won’t miss a ball'}
-    </p>
+    <div className="admin">
+      <button type="button" className="gold" onClick={bowl}>Bowl a ball now</button>
+      {error && <p role="alert">{error}</p>}
+    </div>
   );
 }

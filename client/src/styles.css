@@ -68,7 +68,10 @@ main { max-width: 72rem; margin: auto; }
 }
 @keyframes hang { from { transform: perspective(300px) rotateX(-75deg); } }
 .slash { font-size: 3.5rem; line-height: 1; padding: 0.1em 0.05em 0; }
-.overs { margin-left: auto; text-align: right; font-size: 1.15rem; line-height: 1; }
+/* Four or five digits need smaller plates to fit beside the overs. */
+.score[data-digits='4'] .plate { zoom: 0.84; }
+.score[data-digits='5'] .plate { zoom: 0.68; }
+.overs { margin-left: auto; white-space: nowrap; text-align: right; font-size: 1.15rem; line-height: 1; }
 .overs strong { display: block; font-size: 2.75rem; font-weight: 500; line-height: 0.9; }
 
 .situation { min-height: 3em; }
@@ -119,7 +122,6 @@ main { max-width: 72rem; margin: auto; }
 .ball-players { color: var(--ink-soft); font-size: 0.875rem; }
 .ball.wicket .ball-text { color: var(--leather); font-weight: 600; }
 .ball.four .ball-text, .ball.six .ball-text { font-weight: 600; }
-.innings-end { padding: 1rem; background: var(--marigold); font-weight: 600; }
 
 /* Scorecard */
 .card { padding: 1rem; }
@@ -149,10 +151,84 @@ label { display: grid; gap: 0.25rem; font-weight: 600; }
 input { min-height: 44px; padding: 0.5rem 0.75rem; border: 1px solid var(--ink-soft); border-radius: 4px; background: #fff; color: inherit; font: inherit; }
 .form-error { color: var(--leather); font-weight: 600; }
 
+/* Shared by Predict and Ask */
+.stack { display: grid; gap: 2rem; padding: 1.25rem 1rem 2rem; }
+.stack h3 { font-size: 1.6rem; margin-bottom: 0.25rem; }
+.soft, .note { color: var(--ink-soft); }
+.note { padding: 1rem; font-size: 0.875rem; }
+button.gold { background: var(--marigold); color: var(--ink); }
+button.outline { background: none; color: var(--ink); border: 1px solid var(--ink-soft); }
+button.outline:hover { background: var(--outfield); }
+.admin { margin-top: 0.75rem; }
+
+/* Wicket alerts and the end of an innings */
+.alerts { padding: 0.25rem 0.5rem; }
+.alerts p { padding: 0 0.5rem; font-size: 0.875rem; }
+.alerts p:empty { display: none; }
+.innings-end { display: grid; gap: 0.5rem; padding: 1.25rem 1rem; background: var(--marigold); }
+.innings-end ul { padding-left: 1.25rem; }
+.over .innings-end h3 { display: block; padding: 0; background: none; font-size: 1.75rem; }
+
+/* Predict */
+.buckets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 1rem 0 0.75rem; }
+.buckets button { padding: 0.3em 0 0.1em; border-radius: 0; font: 600 2.25rem/1.2 var(--display); }
+.buckets button:disabled { opacity: 1; cursor: default; background: var(--outfield); color: var(--ink-soft); }
+.buckets button[aria-pressed='true'] { background: var(--marigold); color: var(--ink); }
+.rows { padding: 0; list-style: none; }
+.rows li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+.rows small { display: block; color: var(--ink-soft); }
+caption.soft { text-align: left; font-size: 0.875rem; }
+.stack tbody th { overflow-wrap: anywhere; }
+tr.me { background: #fbe7b3; }
+.stack tr.me th { padding-left: 0.5rem; }
+.stack tr.me td:last-child { padding-right: 0.5rem; }
+
+/* Chat */
+.chat { display: flex; flex-direction: column; height: calc(100dvh - 15.25rem); min-height: 18rem; }
+.messages { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.9rem; }
+.messages li { max-width: 85%; overflow-wrap: anywhere; }
+.messages li:first-child { margin-top: auto; }
+.messages .who { font-weight: 600; font-size: 0.875rem; }
+.messages time { margin-left: 0.5rem; font-weight: 400; color: var(--ink-soft); }
+.messages .mine { align-self: flex-end; padding: 0.5rem 0.75rem; background: var(--outfield); }
+.write { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.write input { flex: 1; min-width: 8rem; }
+.write .form-error { flex-basis: 100%; }
+.chat .write { padding: 0.75rem 1rem; border-top: 1px solid var(--line); }
+
+/* Ask */
+.stack .write { margin: 1rem 0; }
+.ideas { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ideas button { font-weight: 400; padding-inline: 0.9rem; }
+.answers { display: grid; gap: 1.25rem; }
+.answers .question { font-weight: 600; }
+
+/* On phones the tabs sit at the bottom, within reach of a thumb, and the board
+   shrinks to one line when you open another tab. */
+@media (max-width: 55.99rem) {
+  body { padding-bottom: calc(3.75rem + env(safe-area-inset-bottom)); }
+  .tabs {
+    position: fixed; inset: auto 0 0; z-index: 2; padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line); border-bottom: 0;
+  }
+  .tabs button { min-height: 56px; padding: 0 0.25rem; border: 0; border-top: 4px solid transparent; font-size: 0.875rem; }
+  .tabs button[aria-selected='true'] { border-top-color: var(--board); }
+  main:not([data-tab='live']) .board { position: sticky; top: 0; z-index: 1; padding: 0.6rem 1rem; }
+  main:not([data-tab='live']) .board-detail { display: none; }
+  main:not([data-tab='live']) .board h2 { font-size: 1.25rem; }
+  main:not([data-tab='live']) .score { margin: 0.25rem 0; }
+  main:not([data-tab='live']) .plate { font-size: 2.25rem; }
+  main:not([data-tab='live']) .slash { font-size: 1.75rem; }
+  main:not([data-tab='live']) .overs { display: flex; align-items: baseline; gap: 0.4rem; }
+  main:not([data-tab='live']) .overs strong { font-size: 1.75rem; }
+  main:not([data-tab='live']) .situation { min-height: 0; font-size: 0.875rem; }
+}
+
 @media (min-width: 56rem) {
   .top { padding: 1rem 1.5rem; }
   main { display: grid; grid-template-columns: 26rem 1fr; gap: 1.5rem; align-items: start; padding: 0 1.5rem 2rem; }
   .board { position: sticky; top: 1rem; padding: 1.5rem; }
+  .chat { height: 36rem; }
   .waiting { grid-column: 1 / -1; padding: 3rem; }
 }
 @media (prefers-reduced-motion: reduce) { .plate { animation: none; } }
