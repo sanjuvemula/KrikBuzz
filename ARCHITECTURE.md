@@ -2,25 +2,32 @@
 
 ```mermaid
 flowchart LR
-  Fans["Fans' browsers (React)"] -- "HTTP: login, matches" --> API
-  Fans <-- "WebSocket: every ball" --> Hub
+  Fans["Fans' browsers (React)"] -- "HTTP: login, predict, chat, ask" --> API
+  Fans <-- "WebSocket: balls, chat, points" --> Hub
   subgraph Server["One Node process"]
     API["Express API"]
     Match["LiveMatch (simulator)"]
     Hub["WebSocket hub"]
+    After["After the ball: points, commentary, summary, alerts"]
   end
   API --> DB[(MongoDB)]
+  API -- "sort question, moderate" --> AI["AI service"]
   Match -- "1. save ball" --> DB
   Match -- "2. announce ball" --> Hub
+  Match -- "3. nobody waits for this" --> After
+  After --> AI
   Hub -- "read missed balls" --> DB
+  Hub <-. "only with two servers" .-> Redis[(Redis)]
 ```
 
 ## The life of a ball
 
 1. `delivery.js` picks a random result using weighted odds.
 2. `scoring.js` works out the new score on a copy.
-3. `LiveMatch.js` saves the ball in MongoDB.
+3. `LiveMatch.js` saves the ball in MongoDB, with its commentary line.
 4. Only then does the real score move and `hub.js` send the ball to every fan.
+5. Points, new commentary lines, summaries and wicket alerts happen afterwards. If they are slow or
+   fail, the next ball still goes out on time.
 
 If saving fails, nobody sees the ball and the score stays the same. Balls go through one queue, so
 two can never get the same number. There is no break between innings or matches, because the brief
@@ -38,17 +45,59 @@ The browser remembers the last `seq` it received and sends it when reconnecting.
 Joining before reading is the important part. If we read first, a ball bowled between the two steps
 would be lost.
 
+## Predictions
+
+- An over is locked when its first ball is bowled, even if that ball is a wide.
+- A unique index on `(userId, matchId, game, innings, over)` stops a second prediction, even when two
+  requests arrive together.
+- After each over, `scorePredictions` looks for every finished over without points, not just the
+  newest. If the server restarts at the wrong moment, the next over fixes it.
+- If an innings ends early, predictions for overs that were never bowled get 0 points.
+- "3 for the next one" is read as the bucket on either side of the right one.
+
+## How the AI is kept honest
+
+The rule: **the AI never writes a number that a fan sees as a fact.**
+
+| Feature | What the AI does | What code does |
+|---|---|---|
+| Ask the match | Reads the question and picks from 17 facts | Works out the fact from stored balls and writes the sentence. Refuses unknown facts, teams and players |
+| Commentary | Writes lines with blanks, such as `{batter} finds the gap at {zone}` | Fills in the names. Throws away lines with numbers, names or events the ball does not prove |
+| Innings summary | Rewords three highlights that code wrote | Checks each one: same numbers, no new names. Otherwise keeps the original |
+| Chat moderation | Decides whether a message is abuse | Runs a word list first, and alone if the AI is down |
+
+Simple questions such as "who is the top scorer?" are understood without AI, so they are instant and
+work even when the AI is down.
+
+**Why commentary is written per kind of ball.** The match bowls about 34,000 balls a day. Free AI
+plans allow about 1,000 requests. A line depends only on the ball's data, so balls of the same kind
+("four, yorker") can share lines. We ask the AI for up to 12 lines per kind, save them, and pick one
+for each ball. The line goes out with the ball, with no delay.
+
 ## Data
 
-**users**: `email` (unique), `name`, `passwordHash`, `role`
+| Collection | Main fields | Unique | Kept for |
+|---|---|---|---|
+| users | email, name, passwordHash, role | email | always |
+| balls | matchId, seq, game, innings, over, players, runs, extras, wicket, commentary, score after the ball | matchId + seq | newest 3 games |
+| predictions | userId, matchId, game, innings, over, bucket, points | user + over | 7 days |
+| chatmessages | matchId, userId, name, text | | 1 day |
+| phrases | kind of ball, lines written by AI | kind | always |
+| summaries | game, innings, headline, 3 highlights | game + innings | 1 day |
+| pushsubscriptions | browser address, last game | address | 1 day |
 
-**balls**: `matchId`, `seq`, `game`, `innings`, `over`, `ballInOver`, teams, `striker`, `nonStriker`,
-`bowler`, `batRuns`, `extraRuns`, `extraType`, `wicket`, `score` after the ball, `bowledAt`
+`seq` keeps rising when a new game starts and is never reused. The balls are the only record of a
+match: after a restart the server rebuilds the score from them. Old data is deleted because the free
+database is small.
 
-- `(matchId, seq)` is unique in the database.
-- `seq` keeps rising when a new game starts and is never reused.
-- The balls are the only record of a match. After a restart the server rebuilds the score from them.
-- The newest 3 games are kept, because the free database is small.
+## Two servers
+
+Both servers run the match and both try to save the next ball. The unique index on `(matchId, seq)`
+lets one win. The other reads the winner's ball and carries on. So there is no leader to elect, and
+if one server dies the other simply keeps winning.
+
+Redis passes balls, chat and fan counts between them, and holds the chat limit so that both share it.
+If Redis goes down, fans still get every ball, because each server finds the other's balls in MongoDB.
 
 ## Security
 
@@ -56,6 +105,9 @@ would be lost.
 - The token holds only the user's id. The role is read from the database on every request.
 - Signup ignores any role it is sent. Admins come only from environment variables.
 - Ten wrong passwords for one email pause that email for 15 minutes.
+- Questions and chat messages go to the AI as data. Even if someone tricks the AI, the worst it can do
+  is pick a different true fact, or let a message through that the word list did not catch.
+- Notifications are sent only to the real push services of Google, Mozilla, Apple and Microsoft.
 
 ## Trade-offs
 
@@ -65,10 +117,16 @@ would be lost.
 | Scoring code shared by server and browser | They cannot disagree about the score | The browser needs the whole current game |
 | Password hashing one at a time | 50 signups together cannot freeze the live feed | On a very slow server the last one waited 27 s in our test |
 | Saving before sending | A fan never sees a ball that can disappear | Adds one database write to the delay |
+| Code writes the answers | No invented stats | Only answers questions we have a fact for, in English |
+| Chat continues if the AI is down | One broken service does not stop the fans | Only the word list protects chat during that time |
 
 ## What breaks first at 100,000 fans
 
 The single process. Each ball means 100,000 sends from one CPU, and all those connections need
 memory. Next would be reconnects: if the server restarts, everyone asks the database for missed
-balls at once. The fix is several hub servers fed by Redis pub/sub, with recent balls kept in
-memory so catching up does not touch the database.
+balls at once.
+
+The fix is more servers behind a load balancer, which the Redis setup already allows, with only a few
+of them bowling and the rest just passing balls on. Recent balls would be kept in memory, so catching
+up does not touch the database. The leaderboard would be a running total instead of being added up
+after every over.

@@ -1,7 +1,7 @@
 # Krikbuzz Live
 
 A live cricket match centre. A simulated T10 match never stops, and every fan sees every ball
-within a second, even after losing network.
+within a second, even after losing network. Fans predict overs, chat, and ask the match questions.
 
 Built by Sanju for India AI Open, Round 2 (Full Stack Developer, Build). MERN stack: MongoDB, Express, React, Node.
 
@@ -9,16 +9,22 @@ Built by Sanju for India AI Open, Round 2 (Full Stack Developer, Build). MERN st
 
 ## Feature status
 
-| Requirement | Status |
-|---|---|
-| M1 Auth and roles | Done, tested locally |
-| M2 Live feed and scorecard | Done, tested locally |
-| M3 Realtime and replay | Done, tested locally with 50 fans |
-| M4 Predictions and leaderboard | Not started |
-| M5 Fan chat | Not started |
-| M6 AI commentary and "Ask the match" | Not started |
-| M7 Product quality | In progress: mobile layout, loading and error states, keyboard, screen reader |
-| G1, G2 and bonus | Not started |
+"Tested" means automated tests and a real browser on a local machine. The live link comes next.
+
+| Requirement | Status | Where to look |
+|---|---|---|
+| M1 Auth and roles | Tested | `server/src/lib/auth.js` |
+| M2 Live feed and scorecard | Tested | `shared/scoring.js`, `server/src/live/LiveMatch.js` |
+| M3 Realtime and replay | Tested with 50 fans | `server/src/live/hub.js` |
+| M4 Predictions and leaderboard | Tested | `server/src/services/predictions.js` |
+| M5 Fan chat | Tested with a stand-in AI | `server/src/ai/moderation.js` |
+| M6 Commentary and "Ask the match" | Tested with a stand-in AI | `server/src/ai/commentary.js`, `server/src/ai/ask.js` |
+| M7 Product quality | Tested from 320 px wide to desktop | `client/src` |
+| G1 Two servers with Redis | Tested locally with two processes. The live link runs one | `server/src/live/bus.js` |
+| G2 Innings summary | Tested with a stand-in AI | `server/src/ai/summary.js` |
+| Bonus: offline scorecard (PWA) | Tested | `client/public/sw.js` |
+| Bonus: wicket notifications | Server tested. Not yet tried on a real phone | `server/src/services/push.js` |
+| Bonus: voice "Ask the match" | Built. Not yet tried with a real microphone | `client/src/components/AskPanel.jsx` |
 
 ## Run it
 
@@ -31,19 +37,19 @@ npm run dev
 ```
 
 Open http://localhost:4000. With no `.env`, a temporary database starts by itself; the first run
-downloads it, and its data is gone when you stop. To keep data, copy `.env.example` to `.env` and
-fill in `MONGODB_URI`.
+downloads it, and its data is gone when you stop. To keep data and turn on the AI, copy
+`.env.example` to `.env` and fill it in.
 
 To work on the website with instant reload, also run `npm run dev:client` and open http://localhost:5173.
 
-## Test it
+| Command | What it does |
+|---|---|
+| `npm test` | Unit and contract tests |
+| `npm run loadtest -- <link> 50 60` | 50 fans for about a minute. Drops 10 of them halfway and checks their replay |
+| `npm run check:ai` | Tries your AI key with real questions |
+| `npm run keys` | Prints new secrets for `.env` |
 
-```
-npm test                                         # unit and contract tests
-npm run loadtest -- http://localhost:4000 50 60  # 50 fans for about a minute
-```
-
-The load test drops 10 fans halfway and checks that they get every missed ball.
+The two-server test runs only when `MONGODB_TEST_URL` and `REDIS_TEST_URL` are set, as they are in CI.
 
 ## Test logins
 
@@ -59,16 +65,24 @@ passwords in the environment. Passwords for judges will be added here with the l
 | `POST /api/auth/signup` | `{email, password, name}`. Always creates a fan |
 | `POST /api/auth/login` | `{email, password}` |
 | `GET /api/auth/me` | The logged-in user |
-| `GET /api/matches` | All matches |
-| `GET /api/matches/:id` | One match |
+| `GET /api/matches`, `GET /api/matches/:id` | Score, teams and `nextOver`, the over open for predictions |
 | `GET /api/matches/:id/balls?since=<seq>` | Every stored ball after `seq` |
-| `POST /api/matches/:id/simulate` | Admin only. `{balls: 1 to 6}` bowls extra balls now |
 | `WS /ws?matchId=<id>&since=<seq>` | Missed balls first, then live ones |
+| `POST /api/matches/:id/predictions` | `{innings, over, bucket}`. 409 if locked or already predicted |
+| `GET /api/matches/:id/predictions/me` | Your last 20 predictions |
+| `GET /api/matches/:id/leaderboard` | Points from the last 7 days |
+| `GET`, `POST /api/matches/:id/chat` | `{text}`. 429 after 5 messages in 10 seconds, 422 for abuse |
+| `POST /api/matches/:id/ask` | `{question}`. Returns `{answer, answered}` |
+| `GET /api/matches/:id/summaries` | Innings summaries with 3 highlights |
+| `POST /api/matches/:id/simulate` | Admin only. `{balls: 1 to 6}` bowls extra balls now |
+| `GET /api/push-key`, `POST /api/matches/:id/push` | Wicket notifications |
 
-Overs are numbered from 1, so ball 3.2 on the scoreboard has `over: 4`.
+Overs are numbered from 1, so ball 3.2 on the scoreboard has `over: 4`. A prediction is accepted for
+any over that has not started. The app offers the next one.
 
 ## AI usage log
 
 | Date | Area | How AI helped | Key decision | How it was checked |
 |---|---|---|---|---|
-| 23 Dec | M1 to M3, website, docs | Claude wrote the code, tests and docs from the official brief | I chose MERN. Claude proposed one server for everything, and one scoring file shared by server and browser | 32 automated tests, six bugs added on purpose (all caught), a 50-fan load test, and a server restart in a real browser |
+| 23 Dec | M1 to M3, website, docs | Claude wrote the code, tests and docs from the official brief | I chose MERN. Claude proposed one server for everything, and one scoring file shared by server and browser | Automated tests, bugs added on purpose, a 50-fan load test, and a server restart in a real browser |
+| 23 Dec | M4 to M7, G1, G2, bonus | Claude wrote the code, tests and docs | The AI never writes a number: it picks facts and words, and code fills in the rest | 67 automated tests, eight bugs added on purpose. Two were missed at first, so tests were added for them |
