@@ -1,0 +1,158 @@
+/* Colours from the ground: painted board, chalk, leather ball, marigold. */
+:root {
+  --board: #12452f;
+  --board-dark: #0a3020;
+  --chalk: #fbfcf8;
+  --outfield: #e4ede0;
+  --line: #c5d3c1;
+  --ink: #16241c;
+  --ink-soft: #4b5d52;
+  --leather: #b3202c;
+  --marigold: #f5b014;
+  --display: 'Teko', 'Arial Narrow', sans-serif;
+  color: var(--ink);
+  background: var(--outfield);
+  font: 400 1rem/1.5 'Hind', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; }
+body { min-height: 100vh; }
+ol, dl { padding: 0; list-style: none; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1; }
+small { font-size: 0.875rem; font-weight: 400; }
+abbr { text-decoration: none; }
+
+:focus-visible { outline: 3px solid var(--marigold); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+button {
+  min-height: 44px; padding: 0.5rem 1.25rem; border: 0; border-radius: 4px;
+  background: var(--board); color: var(--chalk); font: inherit; font-weight: 600; cursor: pointer;
+}
+button:hover { background: var(--board-dark); }
+button:disabled { opacity: 0.6; cursor: wait; }
+button.quiet { background: none; color: inherit; padding-inline: 0.5rem; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Header */
+.top {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  max-width: 72rem; margin: auto; padding: 0.5rem 1rem;
+}
+.top h1 { font-size: 1.75rem; padding-top: 0.2em; }
+.account { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
+.account button { white-space: nowrap; }
+.account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+main { max-width: 72rem; margin: auto; }
+
+/* The scoreboard */
+.board { background: var(--board); color: var(--chalk); padding: 1.25rem 1rem 1rem; }
+.board-top { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+.board h2 { font-size: 1.75rem; padding-top: 0.12em; }
+.connection { font-size: 0.875rem; text-align: right; max-width: 11rem; line-height: 1.3; padding-top: 0.25rem; }
+.connection::before {
+  content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.4rem;
+  border-radius: 50%; border: 2px solid var(--marigold);
+}
+.connection.is-live::before { background: var(--marigold); }
+
+.score { display: flex; align-items: center; gap: 5px; margin: 0.75rem 0; font-family: var(--display); }
+.plate {
+  display: grid; place-items: center; width: 0.68em; height: 0.98em; padding-top: 0.1em;
+  background: var(--board-dark); border-top: 2px solid rgb(255 255 255 / 0.18);
+  font-size: clamp(4.5rem, 21vw, 6.5rem); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+  transform-origin: top; animation: hang 0.35s ease-out;
+}
+@keyframes hang { from { transform: perspective(300px) rotateX(-75deg); } }
+.slash { font-size: 3.5rem; line-height: 1; padding: 0.1em 0.05em 0; }
+.overs { margin-left: auto; text-align: right; font-size: 1.15rem; line-height: 1; }
+.overs strong { display: block; font-size: 2.75rem; font-weight: 500; line-height: 0.9; }
+
+.situation { min-height: 3em; }
+
+.this-over { display: flex; flex-wrap: wrap; gap: 6px; min-height: 2.25rem; margin: 0.25rem 0 1rem; }
+.mark {
+  display: grid; place-items: center; flex: none; min-width: 2.25rem; height: 2.25rem; padding: 0.15em 0.4rem 0;
+  border-radius: 2rem; border: 2px solid currentcolor;
+  font: 600 1.25rem/1 var(--display);
+}
+.mark.dot { border-style: dotted; }
+.mark.four, .mark.six { background: var(--marigold); border-color: var(--marigold); color: var(--ink); }
+.mark.six { border-radius: 4px; }
+.mark.wicket { background: var(--leather); border-color: var(--leather); color: #fff; }
+.board .mark.wicket { border-color: #fff; }
+
+.players > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-top: 1px solid rgb(255 255 255 / 0.2); }
+.players dt { min-width: 0; }
+.players dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.on-strike { color: #c9dccb; font-size: 0.875rem; }
+.gone dt { text-decoration: line-through; }
+.gone .on-strike { display: inline-block; margin-left: 0.3rem; }
+.board-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin-top: 0.75rem; font-size: 0.875rem; color: #c9dccb; }
+
+/* Tabs */
+.panel { background: var(--chalk); }
+.tabs { position: sticky; top: 0; z-index: 1; display: flex; background: var(--chalk); border-bottom: 1px solid var(--line); }
+.tabs button {
+  flex: 1; min-height: 48px; border-radius: 0; background: none; color: var(--ink-soft); border-bottom: 4px solid transparent;
+}
+.tabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--board); }
+.tabs button:hover { color: var(--ink); }
+.tabs button:focus-visible, [role='tabpanel']:focus-visible { outline-offset: -4px; box-shadow: none; outline-color: var(--board); }
+
+/* Ball by ball */
+.over h3 {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  padding: 0.7rem 1rem 0.4rem; background: var(--outfield); font-size: 1.35rem;
+}
+.over h3 small { font-family: 'Hind', sans-serif; margin-left: 0.6rem; }
+.over-score { font: 400 0.875rem/1.3 'Hind', sans-serif; text-align: right; }
+.ball {
+  display: grid; grid-template-columns: 2rem 3.25rem 1fr; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 1rem; border-bottom: 1px solid var(--line);
+}
+.ball .mark { justify-self: center; }
+.ball-number { color: var(--ink-soft); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.ball-players { color: var(--ink-soft); font-size: 0.875rem; }
+.ball.wicket .ball-text { color: var(--leather); font-weight: 600; }
+.ball.four .ball-text, .ball.six .ball-text { font-weight: 600; }
+.innings-end { padding: 1rem; background: var(--marigold); font-weight: 600; }
+
+/* Scorecard */
+.card { padding: 1rem; }
+.card + .card { border-top: 8px solid var(--outfield); }
+.card h3 { display: flex; justify-content: space-between; font-size: 1.5rem; margin-bottom: 0.5rem; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 0.75rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.45rem 0 0.45rem 0.5rem; text-align: right; border-bottom: 1px solid var(--line); vertical-align: top; }
+th:first-child { padding-left: 0; text-align: left; }
+thead th { font-size: 0.875rem; font-weight: 400; color: var(--ink-soft); }
+tbody th { font-weight: 600; }
+tbody th small { display: block; color: var(--ink-soft); line-height: 1.3; }
+.extras { margin-bottom: 0.75rem; font-size: 0.875rem; color: var(--ink-soft); }
+
+/* Loading and errors */
+.waiting { min-height: 24rem; padding: 3rem 1rem; background: var(--board); color: var(--chalk); }
+.waiting h2 { font-size: 2.25rem; margin-bottom: 0.5rem; }
+.waiting p { max-width: 32rem; }
+.waiting button { margin-top: 1rem; background: var(--marigold); color: var(--ink); }
+
+/* Log in */
+dialog { width: min(24rem, calc(100vw - 2rem)); margin: auto; padding: 1.25rem; border: 0; border-top: 8px solid var(--board); background: var(--chalk); color: var(--ink); }
+dialog::backdrop { background: rgb(10 48 32 / 0.6); }
+dialog form { display: grid; gap: 1rem; }
+.dialog-top { display: flex; justify-content: space-between; align-items: center; }
+.dialog-top h2 { font-size: 1.75rem; padding-top: 0.15em; }
+label { display: grid; gap: 0.25rem; font-weight: 600; }
+input { min-height: 44px; padding: 0.5rem 0.75rem; border: 1px solid var(--ink-soft); border-radius: 4px; background: #fff; color: inherit; font: inherit; }
+.form-error { color: var(--leather); font-weight: 600; }
+
+@media (min-width: 56rem) {
+  .top { padding: 1rem 1.5rem; }
+  main { display: grid; grid-template-columns: 26rem 1fr; gap: 1.5rem; align-items: start; padding: 0 1.5rem 2rem; }
+  .board { position: sticky; top: 1rem; padding: 1.5rem; }
+  .waiting { grid-column: 1 / -1; padding: 3rem; }
+}
+@media (prefers-reduced-motion: reduce) { .plate { animation: none; } }
