@@ -6,7 +6,7 @@ const BUCKETS = ['0-5', '6-10', '11+'];
 const sameOver = (a, b) => a.game === b.game && a.innings === b.innings && a.over === b.over;
 
 export default function PredictPanel({ live, user, askToLogIn }) {
-  const { match, balls, leaderboard, status } = live;
+  const { match, balls, leaderboard, status, setLeaderboard } = live;
   const [mine, setMine] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,9 @@ export default function PredictPanel({ live, user, askToLogIn }) {
     setError('');
     try {
       const { prediction } = await api(`${base}/predictions`, { method: 'POST', body: { ...next, bucket } });
-      return setMine((old) => [prediction, ...old.filter((one) => one.id !== prediction.id)]);
+      setMine((old) => [prediction, ...old.filter((one) => one.id !== prediction.id)]);
+      // The server sends the leaderboard after each over. Fetch it now, so a new fan is on it at once.
+      return api(`${base}/leaderboard`).then((reply) => setLeaderboard(reply.leaderboard)).catch(() => {});
     } catch (problem) {
       return setError(problem.message);
     } finally {

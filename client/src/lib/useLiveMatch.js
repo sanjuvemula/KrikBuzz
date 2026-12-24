@@ -169,5 +169,9 @@ export function useLiveMatch(matchId) {
     };
   }, [matchId]);
 
-  return { ...state, addMessage: (message) => setState((old) => ({ ...old, chat: addMessage(old.chat ?? [], message) })) };
+  return {
+    ...state,
+    addMessage: (message) => setState((old) => ({ ...old, chat: addMessage(old.chat ?? [], message) })),
+    setLeaderboard: (leaderboard) => setState((old) => ({ ...old, leaderboard })),
+  };
 }
