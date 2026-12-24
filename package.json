@@ -11,6 +11,7 @@
     "start": "npm start -w server",
     "test": "npm test -w server",
     "loadtest": "node server/scripts/loadtest.js",
+    "check:live": "node server/scripts/check-live.js",
     "check:ai": "node server/scripts/check-ai.js",
     "keys": "node server/scripts/keys.js"
   }
