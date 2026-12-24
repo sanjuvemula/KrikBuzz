@@ -7,16 +7,17 @@ import { startServer } from '../src/server.js';
 
 export const ADMIN = { email: 'admin@test.example', password: 'admin-pass', name: 'Admin', role: 'admin' };
 
+// Test files run side by side, so each one gets a database of its own.
+export function testDatabase() {
+  const url = new URL(process.env.MONGODB_TEST_URL);
+  url.pathname += `-${process.env.VITEST_POOL_ID}`;
+  return url.href;
+}
+
 // Starts the real server on a free port with an empty database.
 // The match only moves when a test calls match.bowl(), unless autoPlay is true.
 export async function startTestServer(options = {}) {
-  let mongoUri = process.env.MONGODB_TEST_URL;
-  let memory;
-  if (!mongoUri) {
-    const { MongoMemoryServer } = await import('mongodb-memory-server');
-    memory = await MongoMemoryServer.create();
-    mongoUri = memory.getUri('krikbuzz-test');
-  }
+  const mongoUri = testDatabase();
   await mongoose.connect(mongoUri);
   await mongoose.connection.dropDatabase();
   await mongoose.disconnect();
@@ -37,10 +38,6 @@ export async function startTestServer(options = {}) {
     },
     async bowl(count) {
       for (let i = 0; i < count; i += 1) await server.match.bowl();
-    },
-    async stop() {
-      await server.stop();
-      await memory?.stop();
     },
   };
 }

@@ -2,27 +2,28 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { bearer, connectFan, range, waitFor } from './helpers.js';
+import { bearer, connectFan, range, testDatabase, waitFor } from './helpers.js';
 
 // Runs two real server processes that share one database and one Redis.
-const { MONGODB_TEST_URL, REDIS_TEST_URL } = process.env;
+const { REDIS_TEST_URL } = process.env;
+const mongoUri = testDatabase();
 const ENTRY = fileURLToPath(new URL('../src/index.js', import.meta.url));
 const PORTS = [4701, 4702];
 const url = (port) => `http://localhost:${port}`;
 
 async function startProcess(port) {
   const child = spawn(process.execPath, [ENTRY], {
-    env: { ...process.env, PORT: port, MONGODB_URI: MONGODB_TEST_URL, REDIS_URL: REDIS_TEST_URL, JWT_SECRET: 'shared', BALL_INTERVAL_MS: 200, AI_API_KEY: '' },
+    env: { ...process.env, PORT: port, MONGODB_URI: mongoUri, REDIS_URL: REDIS_TEST_URL, JWT_SECRET: 'shared', BALL_INTERVAL_MS: 200, AI_API_KEY: '' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise((resolve) => { child.stdout.once('data', resolve); });
   return child;
 }
 
-describe.skipIf(!MONGODB_TEST_URL || !REDIS_TEST_URL)('two servers', () => {
+describe.skipIf(!REDIS_TEST_URL)('two servers', () => {
   const servers = [];
   beforeAll(async () => {
-    await mongoose.connect(MONGODB_TEST_URL);
+    await mongoose.connect(mongoUri);
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
     for (const port of PORTS) servers.push(await startProcess(port));
