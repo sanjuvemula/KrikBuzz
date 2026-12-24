@@ -33,6 +33,14 @@ If saving fails, nobody sees the ball and the score stays the same. Balls go thr
 two can never get the same number. There is no break between innings or matches, because the brief
 needs a ball at least every 3 seconds.
 
+## Running without anyone watching
+
+- `/api/health` only says that the server is up. `/api/status` says whether balls are really moving, and
+  returns 503 if not. The uptime monitor calls that one.
+- If no ball has come for a minute and the database answers a ping, `watchdog.js` stops the process and
+  Render starts it again. The match continues from the stored balls.
+- If the database is down, the watchdog waits. A restart would not help.
+
 ## How a fan catches up
 
 The browser remembers the last `seq` it received and sends it when reconnecting.

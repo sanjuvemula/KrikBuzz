@@ -46,10 +46,12 @@ To work on the website with instant reload, also run `npm run dev:client` and op
 |---|---|
 | `npm test` | Unit and contract tests |
 | `npm run loadtest -- <link> 50 60` | 50 fans for about a minute. Drops 10 of them halfway and checks their replay |
+| `npm run check:live -- <link>` | Goes through the whole contract on a running server, in under two minutes |
 | `npm run check:ai` | Tries your AI key with real questions |
 | `npm run keys` | Prints new secrets for `.env` |
 
-The two-server test runs only when `MONGODB_TEST_URL` and `REDIS_TEST_URL` are set, as they are in CI.
+The first `npm test` downloads MongoDB (about 900 MB), so give it a few minutes. After that it takes about
+half a minute. The two-server test runs only when `REDIS_TEST_URL` is set, as it is in CI.
 
 ## Test logins
 
@@ -84,5 +86,6 @@ any over that has not started. The app offers the next one.
 
 | Date | Area | How AI helped | Key decision | How it was checked |
 |---|---|---|---|---|
-| 23 Dec | M1 to M3, website, docs | Claude wrote the code, tests and docs from the official brief | I chose MERN. Claude proposed one server for everything, and one scoring file shared by server and browser | Automated tests, bugs added on purpose, a 50-fan load test, and a server restart in a real browser |
-| 23 Dec | M4 to M7, G1, G2, bonus | Claude wrote the code, tests and docs | The AI never writes a number: it picks facts and words, and code fills in the rest | 67 automated tests, eight bugs added on purpose. Two were missed at first, so tests were added for them |
+| 23 Dec | M1 to M3, website, docs | An AI coding assistant wrote the code, tests and docs from the official brief | I chose MERN. The assistant proposed one server for everything, and one scoring file shared by server and browser | Automated tests, bugs added on purpose, a 50-fan load test, and a server restart in a real browser |
+| 23 Dec | M4 to M7, G1, G2, bonus | The assistant wrote the code, tests and docs | The AI never writes a number: it picks facts and words, and code fills in the rest | 67 automated tests, eight bugs added on purpose. Two were missed at first, so tests were added for them |
+| 24 Dec | Review, test setup, watchdog, live link check | The assistant reviewed the code against the brief and wrote the fixes | Restart only when the match is stuck and the database is fine, because a restart can't fix a database | Hung a match on purpose and saw the server exit. Clicked through every screen in Chrome at 320, 390 and 1280 px, which showed a leaderboard that stayed empty after the first prediction |
