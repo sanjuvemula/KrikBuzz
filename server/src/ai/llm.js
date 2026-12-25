@@ -36,7 +36,10 @@ export function createLlm({ baseUrl, apiKey, model, smartModel }) {
       const seconds = Number(response.headers.get('retry-after')) || 60;
       pausedUntil.set(chosen, Date.now() + seconds * 1000);
     }
-    if (!response.ok) throw new AiUnavailable(`AI error ${response.status}: ${data?.error?.message ?? ''}`);
+    if (!response.ok) {
+      const { error } = [data].flat()[0] ?? {}; // Gemini wraps its errors in a list
+      throw new AiUnavailable(`AI error ${response.status}: ${error?.message ?? ''}`);
+    }
     try {
       return JSON.parse(data.choices[0].message.content);
     } catch {
