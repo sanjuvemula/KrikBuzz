@@ -32,6 +32,7 @@ export function createPush({ publicKey, privateKey, contact }, send = sendNotifi
       } catch (error) {
         // 404 and 410 mean the fan turned notifications off.
         if ([404, 410].includes(error.statusCode)) await PushSubscription.deleteOne({ endpoint });
+        else console.warn('Wicket alert not sent:', error.statusCode ?? error.message);
       }
     }));
   }
