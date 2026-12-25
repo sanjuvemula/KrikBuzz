@@ -74,6 +74,9 @@ The rule: **the AI never writes a number that a fan sees as a fact.**
 | Innings summary | Rewords three highlights that code wrote | Checks each one: same numbers, no new names. Otherwise keeps the original |
 | Chat moderation | Decides whether a message is abuse | Runs a word list first, and alone if the AI is down |
 
+Two models share the work: one writes commentary, the other handles chat and questions, where a fan is
+waiting. If one is busy or over its limit, the other is asked.
+
 Simple questions such as "who is the top scorer?" are understood without AI, so they are instant and
 work even when the AI is down.
 
