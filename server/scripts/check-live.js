@@ -79,7 +79,7 @@ async function checkFeed() {
   check('score matches a recount', now.runs === score.runs && now.wickets === score.wickets, `${score.runs}/${score.wickets} (${score.overs})`);
   check('every ball has commentary', balls.every((ball) => ball.commentary?.text));
 
-  const since = balls.at(-1).seq - 5;
+  const since = Math.max(0, balls.at(-1).seq - 5); // a new match may have fewer than 5 balls
   const fan = await connect(since);
   await wait(9000);
   const lastSeen = fan.seqs.at(-1);
