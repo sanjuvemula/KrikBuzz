@@ -5,24 +5,27 @@ within a second, even after losing network. Fans predict overs, chat, and ask th
 
 Built by Sanju for India AI Open, Round 2 (Full Stack Developer, Build). MERN stack: MongoDB, Express, React, Node.
 
-**Live link:** not deployed yet
+**Live link:** https://krikbuzz-live-ogrk.onrender.com
 
 ## Feature status
 
-"Tested" means automated tests and a real browser on a local machine. The live link comes next.
+"Live" means checked on the live link with `npm run check:live`, on top of the automated tests.
+
+On 25 Dec, 50 fans watched the live link for about 50 seconds. All 50 got every ball in order, the slowest
+after 591 ms. Ten of them were cut off halfway and got every ball they missed.
 
 | Requirement | Status | Where to look |
 |---|---|---|
-| M1 Auth and roles | Tested | `server/src/lib/auth.js` |
-| M2 Live feed and scorecard | Tested | `shared/scoring.js`, `server/src/live/LiveMatch.js` |
-| M3 Realtime and replay | Tested with 50 fans | `server/src/live/hub.js` |
-| M4 Predictions and leaderboard | Tested | `server/src/services/predictions.js` |
-| M5 Fan chat | Tested with a stand-in AI | `server/src/ai/moderation.js` |
-| M6 Commentary and "Ask the match" | Tested with a stand-in AI | `server/src/ai/commentary.js`, `server/src/ai/ask.js` |
-| M7 Product quality | Tested from 320 px wide to desktop | `client/src` |
+| M1 Auth and roles | Live | `server/src/lib/auth.js` |
+| M2 Live feed and scorecard | Live | `shared/scoring.js`, `server/src/live/LiveMatch.js` |
+| M3 Realtime and replay | Live, with 50 fans | `server/src/live/hub.js` |
+| M4 Predictions and leaderboard | Live | `server/src/services/predictions.js` |
+| M5 Fan chat | Live. AI moderation tested with the real AI on a local machine | `server/src/ai/moderation.js` |
+| M6 Commentary and "Ask the match" | Live. The AI parts tested with the real AI on a local machine | `server/src/ai/commentary.js`, `server/src/ai/ask.js` |
+| M7 Product quality | Live, checked from 320 px wide to desktop | `client/src` |
 | G1 Two servers with Redis | Tested locally with two processes. The live link runs one | `server/src/live/bus.js` |
 | G2 Innings summary | Tested with a stand-in AI | `server/src/ai/summary.js` |
-| Bonus: offline scorecard (PWA) | Tested | `client/public/sw.js` |
+| Bonus: offline scorecard (PWA) | Live | `client/public/sw.js` |
 | Bonus: wicket notifications | Server tested. Not yet tried on a real phone | `server/src/services/push.js` |
 | Bonus: voice "Ask the match" | Built. Not yet tried with a real microphone | `client/src/components/AskPanel.jsx` |
 
@@ -55,8 +58,13 @@ half a minute. The two-server test runs only when `REDIS_TEST_URL` is set, as it
 
 ## Test logins
 
-`admin@krikbuzz.example` and `fan@krikbuzz.example`. The server creates them at startup from the
-passwords in the environment. Passwords for judges will be added here with the live link.
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@krikbuzz.example` | `admin-634b61626ebb` |
+| Fan | `fan@krikbuzz.example` | `fan-1c0eec1bf4c6` |
+
+These are only for judging. The admin can bowl extra balls and nothing else. The server creates them at startup from the
+passwords in the environment.
 
 ## API
 
@@ -89,3 +97,4 @@ any over that has not started. The app offers the next one.
 | 23 Dec | M1 to M3, website, docs | An AI coding assistant wrote the code, tests and docs from the official brief | I chose MERN. The assistant proposed one server for everything, and one scoring file shared by server and browser | Automated tests, bugs added on purpose, a 50-fan load test, and a server restart in a real browser |
 | 23 Dec | M4 to M7, G1, G2, bonus | The assistant wrote the code, tests and docs | The AI never writes a number: it picks facts and words, and code fills in the rest | 67 automated tests, eight bugs added on purpose. Two were missed at first, so tests were added for them |
 | 24 Dec | Review, test setup, watchdog, live link check | The assistant reviewed the code against the brief and wrote the fixes | Restart only when the match is stuck and the database is fine, because a restart can't fix a database | Hung a match on purpose and saw the server exit. Clicked through every screen in Chrome at 320, 390 and 1280 px, which showed a leaderboard that stayed empty after the first prediction |
+| 25 Dec | Going live, Gemini | The assistant tested the deployed site, set up Gemini and updated the docs | Gemini instead of Groq, because Groq's page now shows a much lower daily limit | `check:live` and the 50-fan test on the live link, and 13 real questions, messages and commentary requests to Gemini |
