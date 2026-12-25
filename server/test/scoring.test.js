@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { forecast } from '../../shared/forecast.js';
 import { applyBall, buildInnings, createInnings, formatOvers, isInningsOver, matchResult, runRate } from '../../shared/scoring.js';
 import { nextDelivery } from '../src/cricket/delivery.js';
 import { teamsForGame } from '../src/cricket/teams.js';
 
+const at = (runs, wickets, legalBalls, target = null) => ({ runs, wickets, legalBalls, target });
 const fresh = (extra = {}) => createInnings({ number: 1, battingTeam: 'A', bowlingTeam: 'B', ...extra });
 const ball = (extra = {}) => ({
   striker: 'S', nonStriker: 'N', bowler: 'W', batRuns: 0, extraRuns: 0, extraType: null, wicket: null, ...extra,
@@ -88,5 +90,42 @@ describe('the simulator over 300 innings', () => {
       expect(Math.max(...innings.bowlers.map((bowler) => bowler.legalBalls))).toBeLessThanOrEqual(12);
       expect(buildInnings(balls)[0]).toEqual(innings);
     }
+  });
+});
+
+describe('win chance', () => {
+  const firstTeam = (innings, seed = 7) => forecast(innings, seed).firstTeam;
+
+  it('is certain once the match is over, and never before', () => {
+    expect(firstTeam([at(90, 3, 60), at(91, 2, 50, 91)])).toBe(0);
+    expect(firstTeam([at(90, 3, 60), at(70, 5, 60, 91)])).toBe(100);
+    expect(firstTeam([at(90, 3, 60), at(90, 5, 60, 91)])).toBe(50); // a tie
+    expect(firstTeam([at(90, 3, 60), at(20, 9, 59, 91)])).toBe(99);
+    expect(firstTeam([at(90, 3, 60), at(90, 0, 6, 91)])).toBe(1);
+  });
+  it('moves the right way with runs, wickets and balls', () => {
+    const chase = (...score) => firstTeam([at(90, 3, 60), at(...score, 91)]);
+    expect(chase(60, 1, 36)).toBeLessThan(chase(40, 1, 36));
+    expect(chase(50, 1, 36)).toBeLessThan(chase(50, 8, 36));
+    expect(chase(50, 1, 30)).toBeLessThan(chase(50, 1, 48));
+    expect(firstTeam([at(60, 0, 30)])).toBeGreaterThan(firstTeam([at(20, 5, 30)]));
+  });
+  it('agrees with matches the simulator really plays', () => {
+    const teams = teamsForGame(1);
+    const play = (target) => {
+      const innings = createInnings({ number: 1, battingTeam: teams[0].name, bowlingTeam: teams[1].name, target });
+      while (!isInningsOver(innings)) applyBall(innings, nextDelivery(innings, ...teams));
+      return innings.runs;
+    };
+    const totals = Array.from({ length: 1000 }, () => play(null)).sort((a, b) => a - b);
+    const [low, high] = forecast([at(0, 0, 0)], 3).total;
+    expect(Math.abs(low - totals[100])).toBeLessThan(8);
+    expect(Math.abs(high - totals[900])).toBeLessThan(8);
+    const chased = Array.from({ length: 1000 }, () => play(91)).filter((runs) => runs >= 91).length / 10;
+    expect(Math.abs((100 - firstTeam([at(90, 3, 60)])) - chased)).toBeLessThan(10);
+  });
+  it('is the same for every fan', () => {
+    const innings = [at(45, 2, 30)];
+    expect(forecast(innings, 123)).toEqual(forecast(innings, 123));
   });
 });

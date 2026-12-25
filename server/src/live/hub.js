@@ -1,11 +1,14 @@
 import { WebSocketServer } from 'ws';
 import { ballsAfter } from '../models/Ball.js';
 import { parseSince } from '../lib/parseSince.js';
+import { REACTIONS } from '../../../shared/reactions.js';
 
 const PING_EVERY_MS = 30_000;
 const MAX_UNSENT_BYTES = 1_000_000;
 const COUNT_EVERY_MS = 1000;
 const OTHER_SERVER_GONE_MS = 15_000;
+const REACTIONS_EVERY_MS = 500;
+const MOST_TAPS = 3; // for one fan in that time
 
 // Keeps a list of connected fans for each match and sends them every ball.
 export class Hub {
@@ -18,6 +21,8 @@ export class Hub {
     this.server = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
     this.pingTimer = setInterval(() => this.dropDeadConnections(), PING_EVERY_MS);
     this.countTimer = setInterval(() => this.sendFanCounts(), COUNT_EVERY_MS);
+    this.taps = new Map(); // reactions waiting to be sent, for each match
+    this.reactionTimer = setInterval(() => this.sendReactions(), REACTIONS_EVERY_MS);
   }
 
   // Runs before the WebSocket opens, so bad requests get a normal HTTP error.
@@ -45,10 +50,12 @@ export class Hub {
       // new ball, so it is brought back to the newest real one.
       lastSeq: Math.min(since, match.lastSeq),
       waiting: [], // live balls that arrive while we are still reading old ones
+      tapsInARow: 0,
     };
     const room = this.fans.get(match.id);
 
     ws.on('pong', () => { fan.alive = true; });
+    ws.on('message', (data) => this.hear(fan, match.id, data));
     ws.on('error', () => ws.terminate());
     ws.on('close', () => room.delete(fan));
 
@@ -112,6 +119,32 @@ export class Hub {
     }
   }
 
+  // The only thing a fan can say here is a reaction. Anything else is ignored.
+  hear(fan, matchId, data) {
+    let message;
+    try {
+      message = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (message?.type !== 'react' || !Object.hasOwn(REACTIONS, message.name)) return;
+    if (fan.tapsInARow >= MOST_TAPS) return;
+    fan.tapsInARow += 1;
+    const counts = this.taps.get(matchId) ?? {};
+    counts[message.name] = (counts[message.name] ?? 0) + 1;
+    this.taps.set(matchId, counts);
+  }
+
+  // Taps are added up and sent together. 1000 fans tapping at once is still one message.
+  sendReactions() {
+    if (!this.taps.size) return;
+    for (const [matchId, counts] of this.taps) {
+      this.tellEveryone(matchId, { type: 'reactions', counts });
+      for (const fan of this.fans.get(matchId)) fan.tapsInARow = 0;
+    }
+    this.taps.clear();
+  }
+
   // A phone that loses network never says goodbye. No answer to a ping means it is gone.
   dropDeadConnections() {
     for (const room of this.fans.values()) {
@@ -129,6 +162,7 @@ export class Hub {
   close() {
     clearInterval(this.pingTimer);
     clearInterval(this.countTimer);
+    clearInterval(this.reactionTimer);
     for (const room of this.fans.values()) for (const fan of room) fan.ws.close(1001, 'Server restarting');
     this.server.close();
   }

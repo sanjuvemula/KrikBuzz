@@ -124,6 +124,23 @@ it('still shows new balls to a fan whose number is ahead of ours', async () => {
   fan.ws.close();
 });
 
+it('adds up reactions and sends them to everyone, a few from each fan at most', async () => {
+  const [tapper, other, watcher] = await Promise.all([connect(0), connect(0), connect(0)]);
+  const react = (fan, name) => fan.ws.send(JSON.stringify({ type: 'react', name }));
+  for (const rubbish of ['nope', 'null', '{"type":"react","name":"constructor"}', '{"type":"ball","seq":999}']) tapper.ws.send(rubbish);
+  for (let i = 0; i < 20; i += 1) react(tapper, 'fire');
+  react(other, 'fire');
+  react(other, 'clap');
+  const heard = () => watcher.messages.filter((message) => message.type === 'reactions').map(({ counts }) => counts);
+  const total = (name) => heard().reduce((sum, counts) => sum + (counts[name] ?? 0), 0);
+  await waitFor(() => total('fire') >= 4 && total('clap') === 1);
+  await new Promise((resolve) => { setTimeout(resolve, 600); });
+  expect(total('fire')).toBeLessThanOrEqual(7); // 3 from the tapper in each round, never 20
+  expect(heard().every((counts) => Object.keys(counts).every((name) => ['fire', 'clap'].includes(name)))).toBe(true);
+  expect(watcher.balls()).toHaveLength(0);
+  [tapper, other, watcher].forEach((fan) => fan.ws.close());
+});
+
 it('refuses a WebSocket for an unknown match or a bad since', async () => {
   await expect(connectFan(`${server.wsUrl}?matchId=nope`)).rejects.toThrow('404');
   await expect(connectFan(`${server.wsUrl}?matchId=demo&since=-3`)).rejects.toThrow('400');
