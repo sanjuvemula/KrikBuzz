@@ -84,7 +84,7 @@ The rule: **the AI never writes a number that a fan sees as a fact.**
 | Feature | What the AI does | What code does |
 |---|---|---|
 | Ask the match | Reads the question and picks from 17 facts | Works out the fact from stored balls and writes the sentence. Refuses unknown facts, teams and players |
-| Commentary | Writes lines with blanks, such as `{batter} finds the gap at {zone}` | Fills in the names. Throws away lines with numbers, names or events the ball does not prove |
+| Commentary | Writes lines with blanks, such as `{batter} finds the gap at {zone}` | Fills in the names and the score. Throws away lines with numbers, names or events the ball does not prove |
 | Innings summary | Rewords three highlights that code wrote | Checks each one: same numbers, no new names. Otherwise keeps the original |
 | Chat moderation | Decides whether a message is abuse | Runs a word list first, and alone if the AI is down |
 
@@ -99,9 +99,11 @@ plans allow only a tiny part of that. A line depends only on the ball's data, so
 ("four, yorker") can share lines. There are 61 kinds with 12 lines each, written ahead of time and stored in
 `lines.json`. The line goes out with the ball, with no delay.
 
-**Live commentary.** While at least one fan is watching, the AI also writes about the exact ball, knowing the
-score: at most one every 5 seconds for fours, sixes and wickets, and every 15 seconds for the rest. That line
-replaces the first one a moment later. `AI_DAILY_BUDGET` (400 a day) stops one long evening from using up the
+**Live commentary.** While at least one fan is watching, the AI also writes about the exact ball. `moment.js`
+picks one true fact, such as what the chase needs or how the batter is doing, and gives it to the AI with
+blanks: "{team} now need {needed} to win". The AI writes the sentence and code fills in the blanks, so the
+AI never sees the real numbers and cannot get one wrong. There is at most one such line every 5 seconds for fours,
+sixes and wickets, and every 15 seconds for the rest. It replaces the first line a moment later. `AI_DAILY_BUDGET` (400 a day) stops one long evening from using up the
 free limit. An empty stadium costs nothing.
 
 ## Win chance

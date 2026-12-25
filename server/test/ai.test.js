@@ -5,6 +5,7 @@ import { REFUSAL, TOO_HARD, writeAnswer } from '../src/ai/ask.js';
 import { createBudget } from '../src/ai/budget.js';
 import { ENOUGH_LINES, isSafeLine, kindOfBall, slotsFor } from '../src/ai/commentary.js';
 import { FACTS } from '../src/ai/facts.js';
+import { momentOf } from '../src/ai/moment.js';
 import { numbersIn, onlyUsesNumbersFrom } from '../src/ai/checks.js';
 import { isGoodRewrite, plainSummary } from '../src/ai/summary.js';
 import { nextDelivery } from '../src/cricket/delivery.js';
@@ -118,14 +119,17 @@ describe('commentary with the book that ships with the code', () => {
 
   it('writes about the exact ball while a fan is watching, and code fills in the score', async () => {
     await restart();
-    ai.reply = ({ system }) => (system.includes('watching right now') ? { line: '{bowler} to {batter}, and {team} are {score} after {overs} overs.' } : {});
+    ai.reply = ({ user }) => ({ line: `{bowler} to {batter}. ${user.match(/Fact: (.*)/)[1]}` });
     const fan = await connectFan(`${server.wsUrl}?matchId=demo`);
     await server.bowl(1);
     await waitFor(() => fan.messages.some((message) => message.type === 'commentary'));
     const [ball] = await allBalls();
-    const { runs, wickets, overs } = ball.score;
-    const text = `${ball.bowler} to ${ball.striker}, and ${ball.battingTeam} are ${runs}/${wickets} after ${overs} overs.`;
-    expect(fan.messages.find((message) => message.type === 'commentary')).toEqual({ type: 'commentary', ballSeq: 1, commentary: { text, source: 'live' } });
+    const { ballSeq, commentary } = fan.messages.find((message) => message.type === 'commentary');
+    expect(ballSeq).toBe(1);
+    expect(commentary).toEqual({ text: expect.stringContaining(`${ball.bowler} to ${ball.striker}. `), source: 'live' });
+    expect(commentary.text).not.toMatch(/[{}]/);
+    expect(commentary.text).toMatch(/\d/);
+    expect(ball.commentary).toEqual(commentary); // fans who open the page later see it too
     await server.bowl(20); // all within a second, so no more live lines yet
     expect(liveRequests()).toHaveLength(1);
     fan.ws.close();
@@ -156,6 +160,58 @@ describe('commentary with the book that ships with the code', () => {
     await new Promise((resolve) => { setTimeout(resolve, 100); });
     expect(ai.requests.map(({ model }) => model)).toEqual(['small']);
     second.ws.close();
+  });
+});
+
+describe('the fact given to the AI for a live line', () => {
+  const fill = ({ fact, slots }, ball) => fact.replace(/\{(\w+)\}/g, (_, name) => ({ batter: ball.striker, bowler: ball.bowler, ...slots })[name]);
+
+  it('is true for every ball of ten matches', () => {
+    const seen = new Set();
+    for (let game = 0; game < 10; game += 1) {
+      const [first, second] = TEAMS;
+      const bowled = [];
+      for (const [number, batting, bowling] of [[1, first, second], [2, second, first]]) {
+        const target = number === 2 ? bowled.reduce((sum, ball) => sum + ball.batRuns + ball.extraRuns, 1) : null;
+        const innings = createInnings({ number, battingTeam: batting.name, bowlingTeam: bowling.name, target });
+        while (!isInningsOver(innings)) {
+          const ball = { innings: number, battingTeam: batting.name, bowlingTeam: bowling.name, ...nextDelivery(innings, batting, bowling) };
+          applyBall(innings, ball);
+          Object.assign(ball, { score: scoreLine(innings), inningsEnd: isInningsOver(innings) });
+          ball.result = number === 2 && ball.inningsEnd ? 'Someone won by 3 runs' : null;
+          const before = bowled.at(-1);
+          bowled.push(ball);
+          const soFar = bowled.filter((other) => other.innings === number);
+          const mine = soFar.filter((other) => other.striker === ball.striker);
+          const runs = soFar.reduce((sum, other) => sum + other.batRuns + other.extraRuns, 0);
+          const wickets = soFar.filter((other) => other.wicket);
+          const legal = soFar.filter((other) => !['wide', 'noball'].includes(other.extraType)).length;
+          const truths = {
+            'This ball ends the match. {result}.': () => ball.result,
+            'This ball ends the innings. {team} finish on {score}.': () => ball.inningsEnd && `${runs}/${wickets.length}`,
+            '{batter} hit the ball before this one to the boundary too.': () => before.batRuns >= 4 && ball.batRuns >= 4 && before.striker,
+            'The over ends with {team} on {score}.': () => legal % 6 === 0 && `${runs}/${wickets.length}`,
+            '{team} are {score} after {overs} overs.': () => `${runs}/${wickets.length} after ${Math.floor(legal / 6)}.${legal % 6}`,
+            '{team} now need {needed} to win.': () => `${target - runs} run${target - runs === 1 ? '' : 's'} from ${60 - legal} ball${legal === 59 ? '' : 's'}`,
+            '{batter} now has {innings}.': () => !ball.wicket && `${mine.reduce((sum, other) => sum + other.batRuns, 0)} off ${mine.filter((other) => other.extraType !== 'wide').length}`,
+            '{batter} is out for {innings}.': () => ball.wicket && `${mine.reduce((sum, other) => sum + other.batRuns, 0)} off ${mine.filter((other) => other.extraType !== 'wide').length}`,
+            '{bowler} now has {wickets} in this innings.': () => {
+              const taken = wickets.filter((other) => other.bowler === ball.bowler && other.wicket.kind !== 'run out').length;
+              return ball.wicket && `${taken} wicket${taken === 1 ? '' : 's'} in`;
+            },
+          };
+          for (const random of [0, 0.3, 0.6, 0.99]) {
+            const moment = momentOf(ball, innings, before, () => random);
+            seen.add(moment.fact);
+            const truth = truths[moment.fact]();
+            expect(truth, moment.fact).toBeTruthy();
+            expect(fill(moment, ball)).toContain(truth);
+            expect(numbersIn(moment.fact)).toEqual([]); // the AI is never shown a number
+          }
+        }
+      }
+    }
+    expect(seen.size).toBe(9); // every fact came up
   });
 });
 

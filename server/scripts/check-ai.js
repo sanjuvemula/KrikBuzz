@@ -9,7 +9,7 @@ process.env.JWT_SECRET ||= 'not-used';
 
 const { loadConfig } = await import('../src/config.js');
 const { createLlm } = await import('../src/ai/llm.js');
-const { COMMENTARY_PROMPT, isSafeLine } = await import('../src/ai/commentary.js');
+const { askForLiveLine, COMMENTARY_PROMPT, isSafeLine } = await import('../src/ai/commentary.js');
 const { chooseFactsWithAi } = await import('../src/ai/ask.js');
 const { isAbusiveByAi } = await import('../src/ai/moderation.js');
 const { TEAMS } = await import('../src/cricket/teams.js');
@@ -39,6 +39,16 @@ for (const [kind, slots] of [['four, yorker', ['batter', 'bowler', 'zone']], ['c
     const { lines = [] } = await llm.askJson({ system: COMMENTARY_PROMPT, user, timeoutMs: 15_000, maxTokens: 900 });
     const safe = lines.filter((line) => isSafeLine(line, kind, slots));
     return { good: safe.length >= 2, detail: `${safe.length} of ${lines.length} lines are safe\n         ${safe.join('\n         ')}` };
+  });
+}
+const ball = { striker: 'Dhruv Satam', bowler: 'Vetri Arasu', batRuns: 4, extraRuns: 0, extraType: null, wicket: null, length: 'full', zone: 'cover' };
+for (const moment of [
+  { fact: '{team} now need {needed} to win.', slots: { team: 'Mumbai Monsoons', needed: '12 runs from 8 balls' } },
+  { fact: '{batter} now has {innings}.', slots: { innings: '34 off 20 balls' } },
+]) {
+  await check(`live line, ${moment.fact}`, async () => {
+    const line = await askForLiveLine(llm, ball, moment);
+    return { good: Boolean(line), detail: line?.text ?? 'the line was not safe' };
   });
 }
 const game = { teams: TEAMS.slice(0, 2) };

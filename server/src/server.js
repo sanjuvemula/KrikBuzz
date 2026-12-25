@@ -47,7 +47,7 @@ export async function startServer({
   async function afterBall(ball) {
     const tell = (message) => hub.tellEveryone(demo.id, message);
     const jobs = [
-      commentary.improve(ball).then(async (better) => {
+      commentary.improve(ball, demo.innings.at(-1)).then(async (better) => {
         if (!better) return;
         await Ball.updateOne({ matchId: ball.matchId, seq: ball.seq }, { commentary: better });
         tell({ type: 'commentary', ballSeq: ball.seq, commentary: better });

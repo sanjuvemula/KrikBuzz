@@ -1,6 +1,7 @@
 import { Phrases } from '../models/Phrases.js';
 import { describeBall } from '../../../shared/describe.js';
 import { hasRealPlayer, numbersIn } from './checks.js';
+import { momentOf } from './moment.js';
 
 export const ENOUGH_LINES = 12;
 const ASK_AGAIN_AFTER_MS = 60_000;
@@ -56,16 +57,28 @@ Use the placeholders you are given, exactly as written, instead of names or plac
 Say only what the delivery proves. Never mention the score, the over, records, milestones, the crowd, the weather, or any number except the runs in the delivery itself. Never invent a name.
 Answer with JSON: {"lines": ["...", "..."]}`;
 
-const LIVE_PROMPT = `You write live cricket commentary for fans who are watching right now. You get one ball.
-Write one short sentence of at most 20 words, lively but plain. It must be about this ball.
-Use the placeholders you are given, exactly as written, instead of names, places and scores. The line needs {batter} or {bowler}.
-Say only what the ball proves. Never write a number yourself, except the runs in the delivery. Never mention records, milestones, the crowd or the weather. Never invent a name.
+const LIVE_PROMPT = `You write live cricket commentary for fans who are watching right now. You get one ball and one true fact about the match at that moment.
+Write one sentence of at most 25 words, lively but plain. Say what happened on this ball and work the fact in, in your own words.
+Use the placeholders you are given, exactly as written, instead of names, places, scores and counts. The line needs {batter} or {bowler}.
+Say only what the ball and the fact prove. Never write a number yourself, except the runs in the delivery. Never mention records, milestones, the crowd or the weather. Never invent a name.
 Answer with JSON: {"line": "..."}`;
 
-// Extra blanks for a line about one exact ball. Code fills them in, so the score is always right.
-export function liveSlotsFor(ball) {
-  const { runs, wickets, overs } = ball.score;
-  return { ...slotsFor(ball), team: ball.battingTeam, score: `${runs}/${wickets}`, overs };
+// How the blanks will read, so that the AI doesn't write "{needed} runs". The numbers are made up.
+const BLANKS_READ_LIKE = {
+  score: '60/2', overs: '7.3', needed: '20 runs from 15 balls', innings: '18 off 11 balls', wickets: '2 wickets', result: 'Delhi Dynamos won by 9 runs',
+};
+
+export async function askForLiveLine(llm, ball, moment) {
+  const kind = kindOfBall(ball);
+  const slots = { ...slotsFor(ball), ...moment.slots };
+  const examples = Object.keys(slots).filter((name) => BLANKS_READ_LIKE[name]).map((name) => `{${name}} will read like "${BLANKS_READ_LIKE[name]}".`);
+  const { line } = await llm.askJson({
+    system: LIVE_PROMPT,
+    user: [`Delivery: ${kind}`, `Fact: ${moment.fact}`, `Placeholders: ${listSlots(Object.keys(slots))}`, ...examples].join('\n'),
+    timeoutMs: 5000,
+    maxTokens: 200,
+  });
+  return isSafeLine(line, kind, Object.keys(slots)) ? { text: fill(line, slots), source: 'live' } : null;
 }
 
 // Commentary comes from two places:
@@ -79,6 +92,7 @@ export async function createCommentary(llm, { starterLines = {}, isWatched = () 
   }
   const askedAt = new Map();
   let lastLine = '';
+  let lastBall = null;
   let lastLiveAt = 0;
 
   function pickLine(ball) {
@@ -94,11 +108,14 @@ export async function createCommentary(llm, { starterLines = {}, isWatched = () 
   const comment = (ball) => pickLine(ball) ?? { text: describeBall(ball), source: 'auto' };
 
   // Runs after the ball has gone out. Returns a better line, or null to keep the first one.
-  async function improve(ball) {
+  // `innings` is the score after this ball. It is read before the first wait, so it can't have moved on.
+  async function improve(ball, innings) {
+    const before = lastBall?.seq === ball.seq - 1 ? lastBall : null;
+    lastBall = ball;
     if (!llm.enabled) return null;
     const kind = kindOfBall(ball);
     if ((book.get(kind)?.length ?? 0) < ENOUGH_LINES) return addToBook(ball, kind);
-    return isWatched() ? writeLive(ball, kind) : null;
+    return isWatched() ? writeLive(ball, innings, before) : null;
   }
 
   async function addToBook(ball, kind) {
@@ -113,18 +130,11 @@ export async function createCommentary(llm, { starterLines = {}, isWatched = () 
   }
 
   // Big moments may get a live line more often than a quiet single.
-  async function writeLive(ball, kind) {
+  async function writeLive(ball, innings, before) {
     const isBig = ball.wicket || ball.batRuns >= 4;
     if (Date.now() - lastLiveAt < (isBig ? BIG_BALL_GAP_MS : QUIET_BALL_GAP_MS) || !budget.spend()) return null;
     lastLiveAt = Date.now();
-    const slots = liveSlotsFor(ball);
-    const { line } = await llm.askJson({
-      system: LIVE_PROMPT,
-      user: `Delivery: ${kind}\nPlaceholders: ${listSlots(Object.keys(slots))}`,
-      timeoutMs: 5000,
-      maxTokens: 200,
-    });
-    return isSafeLine(line, kind, Object.keys(slots)) ? { text: fill(line, slots), source: 'live' } : null;
+    return askForLiveLine(llm, ball, momentOf(ball, innings, before));
   }
 
   return { comment, improve };
