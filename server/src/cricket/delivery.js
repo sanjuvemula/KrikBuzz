@@ -18,8 +18,8 @@ const OUTCOMES = [
   [4, { extraType: 'bye', extraRuns: 1 }],
 ];
 
-const WICKET_KINDS = [[55, 'caught'], [22, 'bowled'], [12, 'lbw'], [7, 'run out'], [4, 'stumped']];
-const LENGTHS = [[35, 'good length'], [25, 'full'], [20, 'short'], [12, 'yorker'], [8, 'slower ball']];
+export const WICKET_KINDS = [[55, 'caught'], [22, 'bowled'], [12, 'lbw'], [7, 'run out'], [4, 'stumped']];
+export const LENGTHS = [[35, 'good length'], [25, 'full'], [20, 'short'], [12, 'yorker'], [8, 'slower ball']];
 const ZONES = ['cover', 'point', 'third man', 'fine leg', 'square leg', 'midwicket', 'long on', 'long off'];
 
 function pickWeighted(options, random) {

@@ -17,6 +17,7 @@ export function loadConfig() {
       apiKey: env.AI_API_KEY,
       model: env.AI_MODEL || 'openai/gpt-oss-20b',
       smartModel: env.AI_SMART_MODEL || env.AI_MODEL || 'openai/gpt-oss-120b',
+      dailyBudget: Number(env.AI_DAILY_BUDGET) || 400,
     },
     push: {
       publicKey: env.VAPID_PUBLIC_KEY,

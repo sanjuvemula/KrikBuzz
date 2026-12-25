@@ -13,6 +13,7 @@
     "loadtest": "node server/scripts/loadtest.js",
     "check:live": "node server/scripts/check-live.js",
     "check:ai": "node server/scripts/check-ai.js",
+    "write:lines": "node server/scripts/write-lines.js",
     "keys": "node server/scripts/keys.js"
   }
 }

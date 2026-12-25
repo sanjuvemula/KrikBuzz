@@ -41,20 +41,20 @@ export const isGoodRewrite = (text, original, mustMention) =>
   && onlyUsesNamesFrom(text, original)
   && onlyUsesNumbersFrom(text, original) && onlyUsesNumbersFrom(original, text);
 
-export async function writeSummary(llm, lastBall) {
+// With useAi false (nobody is watching, or today's budget is used up) our own wording stays.
+export async function writeSummary(llm, lastBall, { useAi = llm.enabled } = {}) {
   const { matchId, game, innings, battingTeam } = lastBall;
   const balls = await Ball.find({ matchId, game }).sort({ seq: 1 }).lean();
   const plain = plainSummary(balls);
   const summary = {
     matchId, game, innings, source: 'auto', headline: plain.headline, highlights: plain.highlights.map((item) => item.text),
   };
-  if (llm.enabled) {
+  if (useAi) {
     try {
       const reply = await llm.askJson({
         system: SYSTEM,
         user: JSON.stringify({ headline: summary.headline, highlights: summary.highlights }),
         timeoutMs: 10_000,
-        smart: true,
       });
       // Each sentence is checked alone. One that fails keeps our own wording.
       const winner = lastBall.result?.split(' won by')[0];

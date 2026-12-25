@@ -5,16 +5,16 @@ export class AiUnavailable extends Error {}
 export function createLlm({ baseUrl, apiKey, model, smartModel }) {
   const pausedUntil = new Map(); // after "too many requests", rest that model for a while
 
-  // Sends one question and returns the JSON object the model answered with. Free models are
-  // often busy, so if the first one fails, the other one gets a try.
+  // Sends one question and returns the JSON object the model answered with.
+  // Use smart for a fan who is waiting: it has its own model, and if that one is busy the
+  // other gets a try. Commentary never does that, or it would use up the fans' requests.
   async function askJson({ smart = false, ...question }) {
     if (!apiKey) throw new AiUnavailable('No AI key');
-    const [first, second] = smart && smartModel ? [smartModel, model] : [model, smartModel];
+    if (!smart || !smartModel || smartModel === model) return askModel(model, question);
     try {
-      return await askModel(first, question);
-    } catch (error) {
-      if (!second || second === first) throw error;
-      return askModel(second, question);
+      return await askModel(smartModel, question);
+    } catch {
+      return askModel(model, question);
     }
   }
 
@@ -43,7 +43,9 @@ export function createLlm({ baseUrl, apiKey, model, smartModel }) {
       throw new AiUnavailable(`AI did not answer: ${error.message}`);
     }
     if (response.status === 429) {
-      const seconds = Number(response.headers.get('retry-after')) || 60;
+      // Gemini says how long to wait inside the reply, others in a header.
+      const inReply = JSON.stringify(data).match(/"retryDelay":"(\d+)/)?.[1];
+      const seconds = Number(response.headers.get('retry-after') ?? inReply) || 60;
       pausedUntil.set(chosen, Date.now() + seconds * 1000);
     }
     if (!response.ok) {

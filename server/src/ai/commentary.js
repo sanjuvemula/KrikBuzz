@@ -2,8 +2,10 @@ import { Phrases } from '../models/Phrases.js';
 import { describeBall } from '../../../shared/describe.js';
 import { hasRealPlayer, numbersIn } from './checks.js';
 
-const ENOUGH_LINES = 12;
+export const ENOUGH_LINES = 12;
 const ASK_AGAIN_AFTER_MS = 60_000;
+const BIG_BALL_GAP_MS = 5000;
+const QUIET_BALL_GAP_MS = 15_000;
 
 // A line depends only on the ball, so balls of the same kind can share lines. The AI is
 // asked once for each kind of ball, not once for each ball: the match bowls about 34,000
@@ -38,6 +40,7 @@ export function isSafeLine(line, kind, slotNames) {
 
   const text = line.replace(/\{\w+\}/g, 'x');
   if (/[{}<>]/.test(text) || hasRealPlayer(text)) return false;
+  if (/\bthe \{(batter|bowler|fielder|team)\}/i.test(line)) return false; // "the Dhruv Satam"
   // A capital letter inside a sentence is probably an invented name.
   if (/[^.!?\s"']\s+["']?[A-Z]/.test(text.replace(/\bLBW\b/g, 'lbw'))) return false;
   const allowed = numbersIn(kind);
@@ -53,10 +56,30 @@ Use the placeholders you are given, exactly as written, instead of names or plac
 Say only what the delivery proves. Never mention the score, the over, records, milestones, the crowd, the weather, or any number except the runs in the delivery itself. Never invent a name.
 Answer with JSON: {"lines": ["...", "..."]}`;
 
-export async function createCommentary(llm) {
-  const book = new Map((await Phrases.find().lean()).map(({ kind, lines }) => [kind, lines]));
+const LIVE_PROMPT = `You write live cricket commentary for fans who are watching right now. You get one ball.
+Write one short sentence of at most 20 words, lively but plain. It must be about this ball.
+Use the placeholders you are given, exactly as written, instead of names, places and scores. The line needs {batter} or {bowler}.
+Say only what the ball proves. Never write a number yourself, except the runs in the delivery. Never mention records, milestones, the crowd or the weather. Never invent a name.
+Answer with JSON: {"line": "..."}`;
+
+// Extra blanks for a line about one exact ball. Code fills them in, so the score is always right.
+export function liveSlotsFor(ball) {
+  const { runs, wickets, overs } = ball.score;
+  return { ...slotsFor(ball), team: ball.battingTeam, score: `${runs}/${wickets}`, overs };
+}
+
+// Commentary comes from two places:
+// 1. A book of lines the AI wrote earlier for each kind of ball. It ships with the code
+//    (lines.json), so there is AI commentary even with no key or no quota left.
+// 2. While fans are watching, fresh lines about the exact ball, as often as the budget allows.
+export async function createCommentary(llm, { starterLines = {}, isWatched = () => false, budget } = {}) {
+  const book = new Map(Object.entries(starterLines));
+  for (const { kind, lines } of await Phrases.find().lean()) {
+    if (lines.length >= (book.get(kind)?.length ?? 0)) book.set(kind, lines);
+  }
   const askedAt = new Map();
   let lastLine = '';
+  let lastLiveAt = 0;
 
   function pickLine(ball) {
     const lines = book.get(kindOfBall(ball)) ?? [];
@@ -70,29 +93,52 @@ export async function createCommentary(llm) {
   // Never waits. Uses a line the AI wrote earlier, or a plain one made from the ball.
   const comment = (ball) => pickLine(ball) ?? { text: describeBall(ball), source: 'auto' };
 
-  // Runs after the ball has gone out. Asks the AI for more lines if this kind has few.
-  // Returns a better line if the ball went out with a plain one.
+  // Runs after the ball has gone out. Returns a better line, or null to keep the first one.
   async function improve(ball) {
+    if (!llm.enabled) return null;
     const kind = kindOfBall(ball);
-    const have = book.get(kind) ?? [];
-    const askedRecently = Date.now() - (askedAt.get(kind) ?? 0) < ASK_AGAIN_AFTER_MS;
-    if (!llm.enabled || have.length >= ENOUGH_LINES || askedRecently) return null;
-    askedAt.set(kind, Date.now());
+    if ((book.get(kind)?.length ?? 0) < ENOUGH_LINES) return addToBook(ball, kind);
+    return isWatched() ? writeLive(ball, kind) : null;
+  }
 
-    const slotNames = Object.keys(slotsFor(ball));
-    const reply = await llm.askJson({
-      system: COMMENTARY_PROMPT,
-      user: `Delivery: ${kind}\nPlaceholders: ${slotNames.map((slot) => `{${slot}}`).join(' ')}`,
-      timeoutMs: 15_000,
-      maxTokens: 900,
-    });
-    const fresh = (Array.isArray(reply.lines) ? reply.lines : [])
-      .filter((line) => isSafeLine(line, kind, slotNames) && !have.includes(line));
+  async function addToBook(ball, kind) {
+    const have = book.get(kind) ?? [];
+    if (Date.now() - (askedAt.get(kind) ?? 0) < ASK_AGAIN_AFTER_MS || !budget.spend()) return null;
+    askedAt.set(kind, Date.now());
+    const fresh = (await askForLines(llm, kind, Object.keys(slotsFor(ball)))).filter((line) => !have.includes(line));
     if (!fresh.length) return null;
     book.set(kind, [...have, ...fresh].slice(0, ENOUGH_LINES));
     await Phrases.updateOne({ kind }, { $set: { lines: book.get(kind) } }, { upsert: true });
     return ball.commentary?.source === 'auto' ? pickLine(ball) : null;
   }
 
+  // Big moments may get a live line more often than a quiet single.
+  async function writeLive(ball, kind) {
+    const isBig = ball.wicket || ball.batRuns >= 4;
+    if (Date.now() - lastLiveAt < (isBig ? BIG_BALL_GAP_MS : QUIET_BALL_GAP_MS) || !budget.spend()) return null;
+    lastLiveAt = Date.now();
+    const slots = liveSlotsFor(ball);
+    const { line } = await llm.askJson({
+      system: LIVE_PROMPT,
+      user: `Delivery: ${kind}\nPlaceholders: ${listSlots(Object.keys(slots))}`,
+      timeoutMs: 5000,
+      maxTokens: 200,
+    });
+    return isSafeLine(line, kind, Object.keys(slots)) ? { text: fill(line, slots), source: 'live' } : null;
+  }
+
   return { comment, improve };
+}
+
+const listSlots = (names) => names.map((name) => `{${name}}`).join(' ');
+
+// Asks for lines about one kind of ball and keeps only the ones that pass every check.
+export async function askForLines(llm, kind, slotNames) {
+  const { lines } = await llm.askJson({
+    system: COMMENTARY_PROMPT,
+    user: `Delivery: ${kind}\nPlaceholders: ${listSlots(slotNames)}`,
+    timeoutMs: 15_000,
+    maxTokens: 900,
+  });
+  return (Array.isArray(lines) ? lines : []).filter((line) => isSafeLine(line, kind, slotNames));
 }

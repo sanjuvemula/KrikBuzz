@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import mongoose from 'mongoose';
+import { createBudget } from './ai/budget.js';
 import { createCommentary } from './ai/commentary.js';
 import { createLlm } from './ai/llm.js';
 import { writeSummary } from './ai/summary.js';
@@ -12,9 +14,11 @@ import { Ball } from './models/Ball.js';
 import { getLeaderboard, scorePredictions } from './services/predictions.js';
 import { createPush } from './services/push.js';
 
+const LINES = JSON.parse(readFileSync(new URL('./ai/lines.json', import.meta.url), 'utf8'));
+
 // Starts everything and returns a function that stops it cleanly.
 export async function startServer({
-  port, mongoUri, jwtSecret, redisUrl, ballIntervalMs, ai = {}, push: pushKeys = {}, testUsers = [], autoPlay = true, random, sendPush,
+  port, mongoUri, jwtSecret, redisUrl, ballIntervalMs, ai = {}, push: pushKeys = {}, testUsers = [], autoPlay = true, random, sendPush, starterLines = LINES,
 }) {
   await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 10_000, socketTimeoutMS: 45_000 });
   await Promise.all(Object.values(mongoose.models).map((model) => model.init())); // wait for the indexes
@@ -23,7 +27,9 @@ export async function startServer({
   const bus = await createBus(redisUrl);
   const llm = createLlm(ai);
   const push = createPush(pushKeys, sendPush);
-  const commentary = await createCommentary(llm);
+  const budget = createBudget(ai.dailyBudget ?? 400);
+  const isWatched = () => hub.fanCount('demo') > 0;
+  const commentary = await createCommentary(llm, { starterLines, isWatched, budget });
 
   const demo = new LiveMatch({
     id: 'demo', title: 'Krikbuzz Premier T10', intervalMs: ballIntervalMs, random, comment: commentary.comment,
@@ -52,7 +58,7 @@ export async function startServer({
         if (changed) tell({ type: 'leaderboard', leaderboard: await getLeaderboard(demo.id, 20) });
       }));
     }
-    if (ball.inningsEnd) jobs.push(writeSummary(llm, ball).then((summary) => tell({ type: 'summary', summary })));
+    if (ball.inningsEnd) jobs.push(writeSummary(llm, ball, { useAi: llm.enabled && isWatched() && budget.spend() }).then((summary) => tell({ type: 'summary', summary })));
     if (ball.wicket) jobs.push(push.announceWicket(ball));
     for (const { reason } of await Promise.allSettled(jobs)) if (reason) console.warn('After ball:', reason.message);
   }

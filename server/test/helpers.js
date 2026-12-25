@@ -23,7 +23,7 @@ export async function startTestServer(options = {}) {
   await mongoose.disconnect();
 
   const settings = {
-    port: 0, mongoUri, jwtSecret: 'test-secret', ballIntervalMs: 50, testUsers: [ADMIN], autoPlay: false, ...options,
+    port: 0, mongoUri, jwtSecret: 'test-secret', ballIntervalMs: 50, testUsers: [ADMIN], autoPlay: false, starterLines: {}, ...options,
   };
   const server = await startServer(settings);
   const api = supertest(`http://localhost:${server.port}`);

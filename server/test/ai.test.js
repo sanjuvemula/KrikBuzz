@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyBall, buildInnings, createInnings, isInningsOver, scoreLine } from '../../shared/scoring.js';
 import { REFUSAL, writeAnswer } from '../src/ai/ask.js';
-import { isSafeLine, kindOfBall } from '../src/ai/commentary.js';
+import { createBudget } from '../src/ai/budget.js';
+import { ENOUGH_LINES, isSafeLine, kindOfBall, slotsFor } from '../src/ai/commentary.js';
 import { FACTS } from '../src/ai/facts.js';
 import { numbersIn, onlyUsesNumbersFrom } from '../src/ai/checks.js';
 import { isGoodRewrite, plainSummary } from '../src/ai/summary.js';
@@ -22,6 +24,7 @@ afterEach(async () => {
   ai.stop();
 });
 
+const LINES = JSON.parse(readFileSync(new URL('../src/ai/lines.json', import.meta.url), 'utf8'));
 const ask = async (question) => (await server.api.post('/api/matches/demo/ask').send({ question }).expect(200)).body;
 const allBalls = () => Ball.find({ matchId: 'demo' }).sort({ seq: 1 }).lean();
 
@@ -76,6 +79,92 @@ describe('commentary', () => {
     expect(ok('{batter} clears the rope off {bowler}.', 'single, full')).toBe(false);
     expect(isSafeLine('{fielder} takes it cleanly, {batter} is gone.', 'caught, short', ['batter', 'bowler', 'fielder'])).toBe(true);
   });
+});
+
+describe('commentary with the book that ships with the code', () => {
+  const restart = async (settings) => {
+    await server.stop();
+    server = await startTestServer({ ai: { ...ai.settings, ...settings }, starterLines: LINES });
+  };
+  const liveRequests = () => ai.requests.filter(({ system }) => system.includes('watching right now'));
+
+  it('has enough safe lines for every kind of ball the match can bowl', () => {
+    const teams = TEAMS.slice(0, 2);
+    let innings = createInnings({ number: 1, battingTeam: teams[0].name, bowlingTeam: teams[1].name });
+    for (let i = 0; i < 20_000; i += 1) {
+      const ball = nextDelivery(innings, ...teams);
+      const kind = kindOfBall(ball);
+      expect(LINES[kind]?.length, kind).toBe(ENOUGH_LINES);
+      for (const line of LINES[kind]) expect(isSafeLine(line, kind, Object.keys(slotsFor(ball))), line).toBe(true);
+      applyBall(innings, ball);
+      if (isInningsOver(innings)) innings = createInnings({ number: 1, battingTeam: teams[0].name, bowlingTeam: teams[1].name });
+      if (i > 300) i += 40; // checking the lines is slow, bowling is not
+    }
+  });
+
+  it('gives every ball AI commentary with no AI at all', async () => {
+    await restart({ apiKey: '' });
+    await server.bowl(60);
+    expect((await allBalls()).every((ball) => ball.commentary.source === 'ai')).toBe(true);
+    expect(ai.requests).toHaveLength(0);
+  });
+
+  it('spends nothing while nobody is watching', async () => {
+    await restart();
+    await server.bowl(130);
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect(ai.requests).toHaveLength(0);
+  });
+
+  it('writes about the exact ball while a fan is watching, and code fills in the score', async () => {
+    await restart();
+    ai.reply = ({ system }) => (system.includes('watching right now') ? { line: '{bowler} to {batter}, and {team} are {score} after {overs} overs.' } : {});
+    const fan = await connectFan(`${server.wsUrl}?matchId=demo`);
+    await server.bowl(1);
+    await waitFor(() => fan.messages.some((message) => message.type === 'commentary'));
+    const [ball] = await allBalls();
+    const { runs, wickets, overs } = ball.score;
+    const text = `${ball.bowler} to ${ball.striker}, and ${ball.battingTeam} are ${runs}/${wickets} after ${overs} overs.`;
+    expect(fan.messages.find((message) => message.type === 'commentary')).toEqual({ type: 'commentary', ballSeq: 1, commentary: { text, source: 'live' } });
+    await server.bowl(20); // all within a second, so no more live lines yet
+    expect(liveRequests()).toHaveLength(1);
+    fan.ws.close();
+  });
+
+  it('keeps the first line when the live one has a number of its own', async () => {
+    await restart();
+    ai.reply = () => ({ line: '{batter} moves to 57 off {bowler}, what a player.' });
+    const fan = await connectFan(`${server.wsUrl}?matchId=demo`);
+    await server.bowl(1);
+    await waitFor(() => liveRequests().length === 1);
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect(fan.messages.some((message) => message.type === 'commentary')).toBe(false);
+    fan.ws.close();
+  });
+
+  it('stops at the daily budget and never borrows the model that fans use', async () => {
+    await restart({ dailyBudget: 0 });
+    const fan = await connectFan(`${server.wsUrl}?matchId=demo`);
+    await server.bowl(130);
+    expect(ai.requests).toHaveLength(0);
+    fan.ws.close();
+    await restart();
+    ai.reply = () => ({ status: 503 });
+    const second = await connectFan(`${server.wsUrl}?matchId=demo`);
+    await server.bowl(1);
+    await waitFor(() => ai.requests.length === 1);
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect(ai.requests.map(({ model }) => model)).toEqual(['small']);
+    second.ws.close();
+  });
+});
+
+it('starts a new budget every day', () => {
+  let now = new Date('2026-12-26T10:00:00Z');
+  const budget = createBudget(2, () => now);
+  expect([budget.spend(), budget.spend(), budget.spend()]).toEqual([true, true, false]);
+  now = new Date('2026-12-27T00:00:01Z');
+  expect(budget.spend()).toBe(true);
 });
 
 describe('ask the match', () => {
@@ -187,9 +276,11 @@ describe('innings summary', () => {
         highlights: [`${highlights[0]}, a joy to watch`, highlights[1].replace(/\d+/, '99'), highlights[2].replace(/bowled by .*?,/, 'bowled by Bumrah,')],
       };
     };
+    const fan = await connectFan(`${server.wsUrl}?matchId=demo`);
     await finishInnings();
     await vi.waitFor(async () => expect(await summaries()).toHaveLength(1));
     const [summary] = await summaries();
+    fan.ws.close();
     const plain = plainSummary(await allBalls()).highlights.map((item) => item.text);
     expect(summary.source).toBe('ai');
     expect(summary.headline).toMatch(/^What an innings!/);

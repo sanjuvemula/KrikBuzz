@@ -22,7 +22,7 @@ const ballSchema = new mongoose.Schema({
   length: String,
   zone: String,
   commentary: {
-    type: new mongoose.Schema({ text: String, source: { type: String, enum: ['ai', 'auto'] } }, { _id: false }),
+    type: new mongoose.Schema({ text: String, source: { type: String, enum: ['ai', 'live', 'auto'] } }, { _id: false }),
     default: null,
   },
   score: { runs: Number, wickets: Number, overs: String, runRate: Number, target: Number },
