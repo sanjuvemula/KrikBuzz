@@ -40,7 +40,7 @@ describe('commentary', () => {
     await server.bowl(20);
     expect(Date.now() - started).toBeLessThan(2000);
     const balls = await allBalls();
-    expect(balls.every((ball) => ball.commentary.source === 'auto' && ball.commentary.text.length > 3)).toBe(true);
+    expect(balls.every((ball) => ball.commentary.source === 'auto' && ball.commentary.text.length >= 'Bye'.length)).toBe(true);
   });
 
   it('puts real names into AI lines, reuses them, and sends the better line later', async () => {
