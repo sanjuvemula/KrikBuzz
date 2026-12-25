@@ -41,21 +41,23 @@ export default function ChatPanel({ live, user, askToLogIn }) {
 
   return (
     <div className="chat">
-      <ol className="messages" role="log" aria-label="Fan chat" tabIndex={0} ref={list} onScroll={onScroll}>
-        {!chat && <li className="soft">Loading the chat…</li>}
-        {chat?.length === 0 && <li className="soft">No messages today. Say something about the last ball.</li>}
-        {chat?.map((message) => (
-          <li key={message.id} className={message.userId === user?.id ? 'mine' : undefined}>
-            <p className="who">
-              {message.userId === user?.id ? 'You' : message.name}
-              <time dateTime={message.createdAt}>
-                {new Date(message.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
-              </time>
-            </p>
-            <p>{message.text}</p>
-          </li>
-        ))}
-      </ol>
+      <div className="messages" role="log" aria-label="Fan chat" tabIndex={0} ref={list} onScroll={onScroll}>
+        <ol>
+          {!chat && <li className="soft">Loading the chat…</li>}
+          {chat?.length === 0 && <li className="soft">No messages today. Say something about the last ball.</li>}
+          {chat?.map((message) => (
+            <li key={message.id} className={message.userId === user?.id ? 'mine' : undefined}>
+              <p className="who">
+                {message.userId === user?.id ? 'You' : message.name}
+                <time dateTime={message.createdAt}>
+                  {new Date(message.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
+                </time>
+              </p>
+              <p>{message.text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
       {user ? (
         <form className="write" onSubmit={send}>
           {error && <p className="form-error" role="alert">{error}</p>}

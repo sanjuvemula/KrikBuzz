@@ -22,7 +22,7 @@ after 591 ms. Ten of them were cut off halfway and got every ball they missed.
 | M4 Predictions and leaderboard | Live | `server/src/services/predictions.js` |
 | M5 Fan chat | Live, with AI moderation | `server/src/ai/moderation.js` |
 | M6 Commentary and "Ask the match" | Live | `server/src/ai/commentary.js`, `server/src/ai/ask.js` |
-| M7 Product quality | Live, checked from 320 px wide to desktop | `client/src` |
+| M7 Product quality | Live, checked from 320 px wide to desktop, with the keyboard, and with the axe accessibility checker | `client/src` |
 | G1 Two servers with Redis | Tested locally with two processes. The live link runs one | `server/src/live/bus.js` |
 | G2 Innings summary | Live | `server/src/ai/summary.js` |
 | Bonus: offline scorecard (PWA) | Live | `client/public/sw.js` |
