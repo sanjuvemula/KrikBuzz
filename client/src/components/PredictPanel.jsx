@@ -46,7 +46,7 @@ export default function PredictPanel({ live, user, askToLogIn }) {
       <section>
         <h3 id="predict-title">How many runs in over {next.over}?</h3>
         <p className="soft">
-          {whichInnings(next, last)} Locks when the over starts. 10 points for the right answer, 3 for the one beside it.
+          {whichInnings(next, last)} {timeLeft(last)} 10 points for the right answer, 3 for the one beside it.
         </p>
         <div className="buckets" role="group" aria-labelledby="predict-title">
           {BUCKETS.map((bucket) => (
@@ -89,6 +89,14 @@ function whichInnings(next, last) {
   if (next.game !== last.game) return 'This is the first over of the next match.';
   if (next.innings !== last.innings) return `${last.bowlingTeam} start their innings with this over.`;
   return `${last.battingTeam} are batting.`;
+}
+
+// Wides are bowled again, so an over can only get longer.
+function timeLeft(last) {
+  const bowled = Number(last.score.overs.split('.')[1]);
+  const left = last.inningsEnd || bowled === 0 ? 0 : 6 - bowled;
+  if (left === 0) return 'Locks on the very next ball.';
+  return `Open for at least ${left} more ${left === 1 ? 'ball' : 'balls'}.`;
 }
 
 function outcome({ points, runs }) {

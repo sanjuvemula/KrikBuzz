@@ -5,8 +5,10 @@ import Announcer from './components/Announcer.jsx';
 import AskPanel from './components/AskPanel.jsx';
 import BallFeed from './components/BallFeed.jsx';
 import ChatPanel from './components/ChatPanel.jsx';
+import CrowdBar from './components/CrowdBar.jsx';
 import Missed from './components/Missed.jsx';
 import PredictPanel from './components/PredictPanel.jsx';
+import RunsChart from './components/RunsChart.jsx';
 import Scoreboard from './components/Scoreboard.jsx';
 import Scorecard from './components/Scorecard.jsx';
 import Tabs from './components/Tabs.jsx';
@@ -29,7 +31,8 @@ export default function App() {
   }, []);
 
   const game = balls.at(-1)?.game;
-  const innings = useMemo(() => buildInnings(balls.filter((ball) => ball.game === game)), [balls, game]);
+  const gameBalls = useMemo(() => balls.filter((ball) => ball.game === game), [balls, game]);
+  const innings = useMemo(() => buildInnings(gameBalls), [gameBalls]);
 
   function logOut() {
     saveToken(null);
@@ -56,14 +59,17 @@ export default function App() {
       <main data-tab={tab}>
         {balls.length > 0 ? (
           <>
-            <Scoreboard live={live} innings={innings} isAdmin={user?.role === 'admin'} />
+            <div className="side">
+              <Scoreboard live={live} innings={innings} isAdmin={user?.role === 'admin'} />
+              <CrowdBar live={live} now={innings.at(-1)} />
+            </div>
             <Missed missed={live.missed} onClose={live.closeMissed} />
             <Tabs
               active={tab}
               onChange={setTab}
               tabs={[
                 { id: 'live', label: 'Live', content: <BallFeed balls={balls} summaries={live.summaries} matchId={match.id} /> },
-                { id: 'scorecard', label: 'Scorecard', content: <Scorecard innings={innings} /> },
+                { id: 'scorecard', label: 'Scorecard', content: <><RunsChart balls={gameBalls} /><Scorecard innings={innings} /></> },
                 { id: 'predict', label: 'Predict', content: <PredictPanel live={live} {...person} /> },
                 { id: 'chat', label: 'Chat', content: <ChatPanel live={live} {...person} /> },
                 // Kept open in the background, so your questions are still there when you return.

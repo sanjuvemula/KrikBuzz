@@ -1,17 +1,24 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ballKind, ballMark, describeBall } from '../../../shared/describe.js';
 import WicketAlerts from './WicketAlerts.jsx';
 
 export default function BallFeed({ balls, summaries, matchId }) {
   const overs = useMemo(() => groupByOver(balls), [balls]);
+  const [onlyBig, setOnlyBig] = useState(false);
   const summaryOf = (ball) => ball.inningsEnd
     && summaries.find((one) => one.game === ball.game && one.innings === ball.innings);
   return (
     <>
-      <WicketAlerts matchId={matchId} />
-      {overs.map((over) => <Over key={over.key} balls={over.balls} summary={summaryOf(over.balls[0]) || null} />)}
-      {balls.some((ball) => ball.commentary?.source === 'ai') && (
-        <p className="note">AI writes the commentary for each kind of ball. The score comes only from the balls bowled.</p>
+      <div className="feed-tools">
+        <div role="group" aria-label="Balls to show">
+          <button type="button" aria-pressed={!onlyBig} onClick={() => setOnlyBig(false)}>Every ball</button>
+          <button type="button" aria-pressed={onlyBig} onClick={() => setOnlyBig(true)}>Big moments</button>
+        </div>
+        <WicketAlerts matchId={matchId} />
+      </div>
+      {overs.map((over) => <Over key={over.key} balls={over.balls} onlyBig={onlyBig} summary={summaryOf(over.balls[0]) || null} />)}
+      {balls.some((ball) => ball.commentary && ball.commentary.source !== 'auto') && (
+        <p className="note">AI writes the commentary: some lines live, about that exact ball, and the rest ahead of time for each kind of ball. The score comes only from the balls bowled.</p>
       )}
     </>
   );
@@ -28,11 +35,15 @@ function groupByOver(balls) {
   return overs.reverse();
 }
 
-const sameOver = (before, after) => before.summary === after.summary
+const isBig = (ball) => ['wicket', 'four', 'six'].includes(ballKind(ball));
+
+const sameOver = (before, after) => before.summary === after.summary && before.onlyBig === after.onlyBig
   && before.balls.length === after.balls.length && before.balls.every((ball, i) => ball === after.balls[i]);
 
-const Over = memo(({ balls, summary }) => {
+const Over = memo(({ balls, summary, onlyBig }) => {
   const last = balls[0];
+  const shown = onlyBig ? balls.filter(isBig) : balls;
+  if (!shown.length && !last.inningsEnd) return null;
   const runs = balls.reduce((sum, ball) => sum + ball.batRuns + ball.extraRuns, 0);
   return (
     <section className="over">
@@ -41,7 +52,7 @@ const Over = memo(({ balls, summary }) => {
         <span>Over {last.over}<small>{runs} {runs === 1 ? 'run' : 'runs'}</small></span>
         <span className="over-score">{last.battingTeam} {last.score.runs}/{last.score.wickets}</span>
       </h3>
-      <ol>{balls.map((ball) => <BallRow key={ball.seq} ball={ball} />)}</ol>
+      <ol>{shown.map((ball) => <BallRow key={ball.seq} ball={ball} />)}</ol>
     </section>
   );
 }, sameOver);

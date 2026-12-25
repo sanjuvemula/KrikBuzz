@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { formatOvers, OVERS_PER_INNINGS, runRate } from '../../../shared/scoring.js';
 import { ballKind, ballMark } from '../../../shared/describe.js';
 import { api } from '../lib/api.js';
+import Moment from './Moment.jsx';
+import WinChance from './WinChance.jsx';
 
 const TOTAL_BALLS = OVERS_PER_INNINGS * 6;
 
@@ -28,6 +30,7 @@ export default function Scoreboard({ live, innings, isAdmin }) {
           <strong>{formatOvers(now.legalBalls)}</strong>
           <span>of {OVERS_PER_INNINGS} overs</span>
         </div>
+        <Moment ball={last} caughtUpTo={live.caughtUpTo} />
       </div>
 
       <p className="situation">{last.result ?? situation(now, innings[0])}</p>
@@ -39,6 +42,7 @@ export default function Scoreboard({ live, innings, isAdmin }) {
           ))}
         </ol>
 
+        <WinChance innings={innings} seq={last.seq} match={match} />
         <Players now={now} last={last} />
         <p className="board-foot">
           {match.title}, match {last.game}

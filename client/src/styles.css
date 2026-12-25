@@ -106,6 +106,29 @@ main { max-width: 72rem; margin: auto; }
 
 .situation { min-height: 1.5em; margin-bottom: 0.75rem; }
 
+/* A big word slides across the score for fours, sixes and wickets. */
+.moment {
+  position: absolute; inset: 0 -1rem; display: grid; place-items: center; overflow: hidden; pointer-events: none;
+  background: var(--marigold); color: var(--on-marigold); animation: sweep 1.7s both;
+}
+.moment.is-wicket { background: var(--leather); color: #fff; }
+.moment span { font-size: clamp(4rem, 20vw, 6rem); font-weight: 600; line-height: 1; padding-top: 0.12em; animation: rise 0.35s 0.15s both ease-out; }
+@keyframes sweep {
+  from { clip-path: inset(0 100% 0 0); }
+  15%, 75% { clip-path: inset(0); }
+  to { clip-path: inset(0 0 0 100%); }
+}
+@keyframes rise { from { transform: translateY(60%); opacity: 0; } }
+
+/* Win chance */
+.chance { margin-bottom: 0.9rem; font-size: 0.875rem; }
+.chance-names { display: flex; justify-content: space-between; align-items: baseline; }
+.chance-names strong { font: 600 1.35rem/1 var(--display); }
+.chance-title, .chance > p { color: #c9dccb; }
+.chance-bar { display: flex; gap: 2px; height: 8px; margin: 0.15rem 0 0.3rem; border-radius: 4px; overflow: hidden; }
+.chance-bar::after { content: ''; flex: 1; background: var(--chalk); }
+.chance-bar span { background: var(--marigold); transition: width 0.5s ease-out; }
+
 .this-over { display: flex; flex-wrap: wrap; gap: 6px; min-height: 2.25rem; margin: 0.25rem 0 1rem; }
 .mark {
   display: grid; place-items: center; flex: none; min-width: 2.25rem; height: 2.25rem; padding: 0.15em 0.4rem 0;
@@ -126,6 +149,18 @@ main { max-width: 72rem; margin: auto; }
 .gone .on-strike { display: inline-block; margin-left: 0.3rem; }
 .board-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin-top: 0.75rem; font-size: 0.875rem; color: #c9dccb; }
 
+/* React, listen, share */
+.crowd { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem; background: var(--paper); border-bottom: 1px solid var(--line); }
+.crowd button { display: inline-flex; align-items: center; gap: 0.4rem; padding-inline: 0.75rem; font-weight: 400; }
+.reactions { display: flex; gap: 0.25rem; margin-right: auto; }
+.reactions button { justify-content: center; width: 44px; padding: 0; background: var(--outfield); font-size: 1.35rem; line-height: 1; transition: scale 0.12s; }
+.reactions button:active { scale: 1.3; }
+.crowd > p { flex-basis: 100%; font-size: 0.875rem; }
+.crowd > p:empty { display: none; }
+.floating { position: absolute; inset: auto 0 100%; height: 0; pointer-events: none; z-index: 3; }
+.floating span { position: absolute; bottom: 0; font-size: 1.75rem; animation: float 2.2s both ease-out; }
+@keyframes float { from { transform: translateY(1rem); opacity: 0; } 15% { opacity: 1; } to { transform: translateY(-15rem) rotate(12deg); opacity: 0; } }
+
 /* What a fan missed while away */
 .missed { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 1rem; background: var(--marigold); color: var(--on-marigold); }
 
@@ -140,6 +175,11 @@ main { max-width: 72rem; margin: auto; }
 .tabs button:focus-visible, [role='tabpanel']:focus-visible { outline-offset: -4px; box-shadow: none; outline-color: var(--first); }
 
 /* Ball by ball */
+.feed-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.5rem; padding: 0.5rem 1rem; }
+.feed-tools [role='group'] { display: flex; }
+.feed-tools [role='group'] button { padding-inline: 0.9rem; border-radius: 0; background: none; color: var(--ink-soft); border: 1px solid var(--ink-soft); font-weight: 400; }
+.feed-tools [role='group'] button + button { border-left: 0; }
+.feed-tools [role='group'] button[aria-pressed='true'] { background: var(--button); color: var(--chalk); border-color: var(--button); }
 .over { content-visibility: auto; contain-intrinsic-size: auto 420px; }
 .over h3 {
   display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
@@ -168,6 +208,27 @@ thead th { font-size: 0.875rem; font-weight: 400; color: var(--ink-soft); }
 tbody th { font-weight: 600; }
 tbody th small { display: block; color: var(--ink-soft); line-height: 1.3; }
 .extras { margin-bottom: 0.75rem; font-size: 0.875rem; color: var(--ink-soft); }
+
+/* Runs chart */
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; padding: 0; list-style: none; font-size: 0.875rem; }
+.legend li { display: flex; align-items: center; gap: 0.4rem; }
+.key { width: 1.1rem; height: 3px; border-radius: 2px; }
+.key.line-1 { background: var(--first); }
+.key.line-2 { background: var(--second); }
+.key.dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--ink-soft); }
+.chart-at { font-size: 0.875rem; }
+.chart { display: block; width: 100%; max-width: 36rem; margin: 0.25rem 0 0.5rem; touch-action: pan-y; }
+.chart text { fill: var(--ink-soft); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart * { vector-effect: non-scaling-stroke; }
+.chart .grid { stroke: var(--line); }
+.chart .cross { stroke: var(--ink-soft); }
+.chart polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .line-1 polyline { stroke: var(--first); }
+.chart .line-2 polyline { stroke: var(--second); }
+.chart circle { stroke: var(--paper); stroke-width: 2; }
+.chart .line-1 circle { fill: var(--first); }
+.chart .line-2 circle { fill: var(--second); }
+summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; }
 
 /* Loading and errors */
 .waiting { min-height: 24rem; padding: 3rem 1rem; background: var(--board); color: var(--chalk); }
