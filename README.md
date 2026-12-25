@@ -26,8 +26,8 @@ after 591 ms. Ten of them were cut off halfway and got every ball they missed.
 | G1 Two servers with Redis | Tested locally with two processes. The live link runs one | `server/src/live/bus.js` |
 | G2 Innings summary | Live | `server/src/ai/summary.js` |
 | Bonus: offline scorecard (PWA) | Live | `client/public/sw.js` |
-| Bonus: wicket notifications | Server tested. Not yet tried on a real phone | `server/src/services/push.js` |
-| Bonus: voice "Ask the match" | Built. Not yet tried with a real microphone | `client/src/components/AskPanel.jsx` |
+| Bonus: wicket notifications | Live, checked in Edge on Windows. Not yet tried on a phone | `server/src/services/push.js` |
+| Bonus: voice "Ask the match" | Live. It listens, answers and speaks, but was only tried with a computer voice, which Chrome misheard | `client/src/components/AskPanel.jsx` |
 
 ## Run it
 
@@ -98,3 +98,4 @@ any over that has not started. The app offers the next one.
 | 23 Dec | M4 to M7, G1, G2, bonus | The assistant wrote the code, tests and docs | The AI never writes a number: it picks facts and words, and code fills in the rest | 67 automated tests, eight bugs added on purpose. Two were missed at first, so tests were added for them |
 | 24 Dec | Review, test setup, watchdog, live link check | The assistant reviewed the code against the brief and wrote the fixes | Restart only when the match is stuck and the database is fine, because a restart can't fix a database | Hung a match on purpose and saw the server exit. Clicked through every screen in Chrome at 320, 390 and 1280 px, which showed a leaderboard that stayed empty after the first prediction |
 | 25 Dec | Going live, Gemini | The assistant tested the deployed site, set up Gemini and updated the docs | Gemini instead of Groq, because Groq's page now shows a much lower daily limit | `check:live` and the 50-fan test on the live link, and 13 real questions, messages and commentary requests to Gemini. On the live link an abusive Hinglish message got through because the model was too slow. Chat now uses the faster model, and the other one if it is busy |
+| 25 Dec | Wicket notifications and voice | The assistant tested both on the live link in real browsers | Log alerts that fail, because the server used to stay silent | A real wicket on the live link showed a notification in Edge. Chrome showed none, because its notifications were turned off in Windows |
