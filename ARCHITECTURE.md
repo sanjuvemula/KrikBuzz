@@ -78,7 +78,7 @@ Simple questions such as "who is the top scorer?" are understood without AI, so 
 work even when the AI is down.
 
 **Why commentary is written per kind of ball.** The match bowls about 34,000 balls a day. Free AI
-plans allow about 1,000 requests. A line depends only on the ball's data, so balls of the same kind
+plans allow only a tiny part of that. A line depends only on the ball's data, so balls of the same kind
 ("four, yorker") can share lines. We ask the AI for up to 12 lines per kind, save them, and pick one
 for each ball. The line goes out with the ball, with no delay.
 
