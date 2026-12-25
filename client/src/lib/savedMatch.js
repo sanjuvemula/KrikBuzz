@@ -9,11 +9,20 @@ export function saveMatch(match, balls) {
   }
 }
 
-export function loadMatch() {
+function read(getText) {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
+    const saved = JSON.parse(getText());
     return saved?.balls?.length ? saved : null;
   } catch {
     return null;
   }
+}
+
+// The score to show before we are connected: the one the server put inside the page, or the
+// one saved on this phone. Offline, the page itself can be old, so the newer one wins.
+export function firstScore() {
+  const inPage = read(() => document.getElementById('first-score')?.textContent ?? null);
+  const onPhone = read(() => localStorage.getItem(KEY));
+  if (!inPage || !onPhone) return inPage ?? onPhone;
+  return onPhone.savedAt > inPage.savedAt ? onPhone : inPage;
 }

@@ -5,6 +5,7 @@ import Announcer from './components/Announcer.jsx';
 import AskPanel from './components/AskPanel.jsx';
 import BallFeed from './components/BallFeed.jsx';
 import ChatPanel from './components/ChatPanel.jsx';
+import Missed from './components/Missed.jsx';
 import PredictPanel from './components/PredictPanel.jsx';
 import Scoreboard from './components/Scoreboard.jsx';
 import Scorecard from './components/Scorecard.jsx';
@@ -56,6 +57,7 @@ export default function App() {
         {balls.length > 0 ? (
           <>
             <Scoreboard live={live} innings={innings} isAdmin={user?.role === 'admin'} />
+            <Missed missed={live.missed} onClose={live.closeMissed} />
             <Tabs
               active={tab}
               onChange={setTab}

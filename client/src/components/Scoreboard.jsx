@@ -91,12 +91,14 @@ function Players({ now, last }) {
 }
 
 function Connection({ status, savedAt }) {
+  if (status === 'live') return <p className="connection is-live" role="status">Live</p>;
   const time = savedAt && new Date(savedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const isOld = savedAt && Date.now() - savedAt > 60_000;
   const text = {
-    live: 'Live',
+    connecting: isOld ? `Connecting. Score from ${time}` : 'Connecting',
     offline: `Offline. Score from ${time}`,
   }[status] ?? 'Reconnecting. You won’t miss a ball';
-  return <p className={`connection ${status === 'live' ? 'is-live' : ''}`} role="status">{text}</p>;
+  return <p className="connection" role="status">{text}</p>;
 }
 
 // Only admins see this, and the server checks it again.

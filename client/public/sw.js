@@ -14,16 +14,20 @@ self.addEventListener('fetch', (event) => {
   else event.respondWith(cachedFile(request));
 });
 
-// The page: from the network if possible, so fans get new versions at once.
+const PATIENCE_MS = 2500;
+
+// The page: from the network if possible, so fans get new versions at once. If that fails or
+// takes too long, the saved page opens with its last score and connects by itself.
 async function newestPage(request) {
   const cache = await caches.open(CACHE);
-  try {
-    const response = await fetch(request);
+  const saved = await cache.match('/');
+  const fresh = fetch(request).then(async (response) => {
     if (response.ok) await cache.put('/', response.clone());
-    return response;
-  } catch {
-    return (await cache.match('/')) ?? Response.error();
-  }
+    return response.ok || !saved ? response : saved;
+  });
+  if (!saved) return fresh;
+  const slow = new Promise((resolve) => { setTimeout(() => resolve(saved.clone()), PATIENCE_MS); });
+  return Promise.race([fresh.catch(() => saved), slow]);
 }
 
 // Scripts, styles and fonts have a new name whenever they change, so a saved copy is fine.

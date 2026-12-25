@@ -126,6 +126,9 @@ main { max-width: 72rem; margin: auto; }
 .gone .on-strike { display: inline-block; margin-left: 0.3rem; }
 .board-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin-top: 0.75rem; font-size: 0.875rem; color: #c9dccb; }
 
+/* What a fan missed while away */
+.missed { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.6rem 1rem; background: var(--marigold); color: var(--on-marigold); }
+
 /* Tabs */
 .panel { background: var(--paper); }
 .tabs { position: sticky; top: 0; z-index: 1; display: flex; background: var(--paper); border-bottom: 1px solid var(--line); }

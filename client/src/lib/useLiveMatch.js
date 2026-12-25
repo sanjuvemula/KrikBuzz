@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
-import { loadMatch, saveMatch } from './savedMatch.js';
+import { firstScore, saveMatch } from './savedMatch.js';
 
 const LONGEST_WAIT_MS = 8000;
 const SILENCE_MS = 12_000; // balls come every 2.5 s, so this much silence means trouble
 const SAVE_EVERY_MS = 10_000;
 const MOST_MESSAGES = 200;
+const WORTH_MENTIONING = 3; // missed balls
 
 // Adds new balls, ignores repeats, and keeps only this game and the one before it.
 export function addBalls(current, incoming) {
@@ -24,23 +25,40 @@ export function addBalls(current, incoming) {
 const addMessage = (messages, message) =>
   (messages.some(({ id }) => id === message.id) ? messages : [...messages, message].slice(-MOST_MESSAGES));
 
-const EMPTY = { match: null, balls: [], fans: null, status: 'loading', savedAt: null, chat: null, leaderboard: null, summaries: [] };
+const whatWasMissed = (balls) => ({
+  balls: balls.length,
+  runs: balls.reduce((sum, ball) => sum + ball.batRuns + ball.extraRuns, 0),
+  wickets: balls.filter((ball) => ball.wicket).length,
+});
+
+const EMPTY = {
+  match: null, balls: [], fans: null, status: 'loading', savedAt: null, missed: null,
+  chat: null, leaderboard: null, summaries: [], reactions: null,
+  caughtUpTo: null, // balls after this one arrived live
+};
 
 // Keeps a live connection to one match.
-// status: loading, live, reconnecting, offline (showing a saved score) or failed
+// status: loading, connecting (a first score is on screen), live, reconnecting, offline or failed
 export function useLiveMatch(matchId) {
-  const [state, setState] = useState(EMPTY);
+  const [state, setState] = useState(() => {
+    const first = firstScore();
+    return first ? { ...EMPTY, ...first, status: 'connecting' } : EMPTY;
+  });
+  const socket = useRef(null);
+  const latest = useRef(state);
+  useEffect(() => { latest.current = state; });
 
   useEffect(() => {
     let closed = false;
     let ws = null;
-    let lastSeq = null; // the last ball we have; sent to the server when we reconnect
+    let lastSeq = latest.current.balls.at(-1)?.seq ?? null; // sent to the server on every connect
     let failures = 0;
     let retryTimer;
     let silenceTimer;
     let flushTimer;
     let inbox = [];
-    let caughtUp = false; // false until the first replay has arrived completely
+    let caughtUp = false; // false until everything we missed has arrived
+    let hasBeenLive = false;
 
     const update = (change) => setState((old) => ({ ...old, ...change }));
 
@@ -49,22 +67,36 @@ export function useLiveMatch(matchId) {
       flushTimer = null;
       const incoming = inbox;
       inbox = [];
-      setState((old) => ({ ...old, balls: addBalls(old.savedAt ? [] : old.balls, incoming), savedAt: null }));
+      setState((old) => ({ ...old, balls: addBalls(old.balls, incoming), savedAt: null }));
     }
 
     function expectBallSoon() {
       clearTimeout(silenceTimer);
-      silenceTimer = setTimeout(() => ws?.close(), SILENCE_MS);
+      silenceTimer = setTimeout(connectionLost, SILENCE_MS);
+    }
+
+    // On a dead network the browser can take a minute to say a socket is closed, so we don't wait for it.
+    function hangUp() {
+      clearTimeout(silenceTimer);
+      const old = ws;
+      ws = null;
+      if (!old) return;
+      old.onmessage = null;
+      old.onclose = null;
+      old.close();
+    }
+
+    function connectionLost() {
+      hangUp();
+      retry();
     }
 
     function retry() {
       if (closed) return;
       failures += 1;
       setState((old) => {
-        if (old.savedAt) return old;
-        if (old.balls.length) return { ...old, status: 'reconnecting' };
-        const saved = loadMatch();
-        return saved ? { ...old, ...saved, status: 'offline' } : { ...old, status: 'failed' };
+        if (!old.balls.length) return { ...old, status: 'failed' };
+        return { ...old, status: old.savedAt ? 'offline' : 'reconnecting' };
       });
       // Wait longer each time, plus a random bit so all fans don't return at the same instant.
       const wait = Math.min(LONGEST_WAIT_MS, 500 * 2 ** (failures - 1)) * (0.5 + Math.random() / 2);
@@ -98,13 +130,16 @@ export function useLiveMatch(matchId) {
         if (message.lastSeq < lastSeq) {
           // The server's match started again from zero, so our balls are out of date.
           lastSeq = null;
-          update({ balls: [] });
-          ws.close();
+          update({ balls: [], savedAt: null, status: 'loading' });
+          hangUp();
+          connect();
           return;
         }
+        if (hasBeenLive && inbox.length >= WORTH_MENTIONING) update({ missed: whatWasMissed(inbox) });
         caughtUp = true;
+        hasBeenLive = true;
         flush();
-        update({ status: 'live' });
+        update({ status: 'live', caughtUpTo: lastSeq });
         loadTheRest();
       },
       fans: ({ count }) => update({ fans: count }),
@@ -114,6 +149,7 @@ export function useLiveMatch(matchId) {
       chat: ({ message }) => setState((old) => ({ ...old, chat: addMessage(old.chat ?? [], message) })),
       leaderboard: ({ leaderboard }) => update({ leaderboard }),
       summary: ({ summary }) => setState((old) => ({ ...old, summaries: [summary, ...old.summaries].slice(0, 4) })),
+      reactions: ({ counts }) => update({ reactions: counts }),
     };
 
     async function connect() {
@@ -123,55 +159,64 @@ export function useLiveMatch(matchId) {
           const { match } = await api(`/matches/${matchId}`);
           if (closed) return;
           lastSeq = match.gameStartSeq - 1; // replay the whole current game
-          caughtUp = false;
-          inbox = [];
           update({ match });
         } catch {
           retry();
           return;
         }
       }
+      caughtUp = false;
       const url = new URL(`/ws?matchId=${matchId}&since=${lastSeq}`, window.location.href);
       url.protocol = url.protocol.replace('http', 'ws');
-      const socket = new WebSocket(url);
-      ws = socket;
+      const opened = new WebSocket(url);
+      ws = opened;
+      socket.current = opened;
       expectBallSoon();
-      socket.onmessage = ({ data }) => {
+      opened.onmessage = ({ data }) => {
         const message = JSON.parse(data);
         handlers[message.type]?.(message);
       };
-      socket.onclose = () => {
-        clearTimeout(silenceTimer);
-        if (ws === socket) retry();
-      };
+      opened.onclose = connectionLost;
     }
 
-    // Don't wait for the timer when the phone says it is back online.
+    // Don't wait for the timer when the phone says it is back online, or wakes up.
     function reconnectNow() {
       if (ws && ws.readyState <= WebSocket.OPEN) return;
       clearTimeout(retryTimer);
       connect();
     }
 
-    const saveTimer = setInterval(() => setState((old) => {
-      if (old.status === 'live') saveMatch(old.match, old.balls);
-      return old;
-    }), SAVE_EVERY_MS);
+    function save() {
+      const { status, match, balls } = latest.current;
+      if (status === 'live') saveMatch(match, balls);
+    }
+    const onVisibility = () => (document.hidden ? save() : reconnectNow());
 
+    const saveTimer = setInterval(save, SAVE_EVERY_MS);
     window.addEventListener('online', reconnectNow);
+    window.addEventListener('offline', connectionLost);
+    document.addEventListener('visibilitychange', onVisibility);
     connect();
     return () => {
       closed = true;
       window.removeEventListener('online', reconnectNow);
+      window.removeEventListener('offline', connectionLost);
+      document.removeEventListener('visibilitychange', onVisibility);
       clearInterval(saveTimer);
-      [retryTimer, silenceTimer, flushTimer].forEach(clearTimeout);
-      ws?.close();
+      [retryTimer, flushTimer].forEach(clearTimeout);
+      hangUp();
     };
   }, [matchId]);
 
+  const react = useCallback((name) => {
+    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify({ type: 'react', name }));
+  }, []);
+
   return {
     ...state,
+    react,
     addMessage: (message) => setState((old) => ({ ...old, chat: addMessage(old.chat ?? [], message) })),
     setLeaderboard: (leaderboard) => setState((old) => ({ ...old, leaderboard })),
+    closeMissed: () => setState((old) => ({ ...old, missed: null })),
   };
 }
