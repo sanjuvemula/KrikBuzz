@@ -39,7 +39,7 @@ export default function WicketAlerts({ matchId }) {
 
   return (
     <div className="alerts">
-      {!on && <button type="button" className="quiet" onClick={turnOn} disabled={busy}>Tell me about wickets</button>}
+      {!on && <button type="button" className="quiet" onClick={turnOn} disabled={busy}>Wicket alerts</button>}
       <p role="status">{message}</p>
     </div>
   );
