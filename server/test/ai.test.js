@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyBall, buildInnings, createInnings, isInningsOver, scoreLine } from '../../shared/scoring.js';
-import { REFUSAL, writeAnswer } from '../src/ai/ask.js';
+import { REFUSAL, TOO_HARD, writeAnswer } from '../src/ai/ask.js';
 import { createBudget } from '../src/ai/budget.js';
 import { ENOUGH_LINES, isSafeLine, kindOfBall, slotsFor } from '../src/ai/commentary.js';
 import { FACTS } from '../src/ai/facts.js';
@@ -208,9 +208,18 @@ describe('ask the match', () => {
     }
     for (const reply of [{ facts: [{ fact: 'player', player: 'Virat Kohli' }] }, { facts: [{ fact: 'weather' }] }, { facts: [{ fact: 'constructor' }] },
       { facts: [{ fact: 'player' }] }, { facts: 'top_scorer' }, { facts: [{ fact: 'top_scorer', team: 'India' }] },
-      { facts: [{ fact: 'top_scorer', player: 'Virat Kohli' }] }, { facts: [{ fact: 'score' }, { fact: 'weather' }] }, 'nonsense', { status: 500 }]) {
+      { facts: [{ fact: 'top_scorer', player: 'Virat Kohli' }] }, { facts: [{ fact: 'score' }, { fact: 'weather' }] }]) {
       ai.reply = () => reply;
       expect(await ask('How many runs did Kohli make?'), JSON.stringify(reply)).toEqual(refused);
+    }
+  });
+
+  it('says it only knows simple questions when the AI is broken, instead of blaming the data', async () => {
+    await server.bowl(20);
+    for (const reply of ['nonsense', { status: 500 }, { status: 401 }]) {
+      ai.reply = () => reply;
+      expect(await ask('sabse zyada run kisne banaye?'), JSON.stringify(reply)).toEqual({ answer: TOO_HARD, answered: false });
+      expect((await ask('top scorer')).answered).toBe(true);
     }
   });
 

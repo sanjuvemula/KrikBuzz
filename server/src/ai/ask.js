@@ -3,6 +3,8 @@ import { buildInnings } from '../../../shared/scoring.js';
 import { FACTS } from './facts.js';
 
 export const REFUSAL = 'I can only answer from this match’s ball-by-ball data, and that isn’t in it. Try asking about the score, a player, the target or the last wicket.';
+// Without the AI we don't know what was asked, so we can't say that the data doesn't have it.
+export const TOO_HARD = 'I can only answer simple questions about this match right now. Try “Who is the top scorer?”, “What is the target?” or “Last wicket?”';
 
 // Common questions in plain words. These need no AI, so they are instant and always work.
 const PATTERNS = [
@@ -116,13 +118,15 @@ export async function askTheMatch(llm, match, question) {
   const game = { balls, teams, innings: buildInnings(balls), previousResult: previous?.result ?? null };
 
   let chosen = understandSimply(question, game);
+  let understood = Boolean(chosen);
   if (!chosen && llm.enabled) {
     try {
       chosen = await chooseFactsWithAi(llm, question, game);
+      understood = true;
     } catch (error) {
       console.warn('Ask the match without AI:', error.message);
     }
   }
   const answer = chosen && writeAnswer(chosen, game);
-  return answer ? { answer, answered: true } : { answer: REFUSAL, answered: false };
+  return answer ? { answer, answered: true } : { answer: understood ? REFUSAL : TOO_HARD, answered: false };
 }
