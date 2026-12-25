@@ -241,6 +241,7 @@ dialog { width: min(24rem, calc(100vw - 2rem)); margin: auto; padding: 1.25rem; 
 dialog::backdrop { background: rgb(10 48 32 / 0.6); }
 dialog form { display: grid; gap: 1rem; }
 .dialog-top { display: flex; justify-content: space-between; align-items: center; }
+.other-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 1rem; }
 .dialog-top h2 { font-size: 1.75rem; padding-top: 0.15em; }
 label { display: grid; gap: 0.25rem; font-weight: 600; }
 input { min-height: 44px; padding: 0.5rem 0.75rem; border: 1px solid var(--ink-soft); border-radius: 4px; background: var(--field); color: inherit; font: inherit; }

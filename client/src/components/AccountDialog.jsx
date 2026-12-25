@@ -1,8 +1,16 @@
 import { useState } from 'react';
 import { api, saveToken } from '../lib/api.js';
 
-export default function AccountDialog({ ref, onLogin }) {
-  const [isNew, setIsNew] = useState(false);
+const TITLES = { guest: 'Join the match', login: 'Log in', signup: 'Sign up' };
+const BUTTONS = { guest: 'Start playing', login: 'Log in', signup: 'Sign up' };
+
+// A guest is a normal account with an email and password nobody has to remember.
+function guestAccount(name) {
+  const secret = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return { name, email: `guest-${secret()}@guest.krikbuzz.example`, password: secret() };
+}
+
+export default function AccountDialog({ ref, mode, onMode, onLogin }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -12,8 +20,9 @@ export default function AccountDialog({ ref, onLogin }) {
     setBusy(true);
     setError('');
     try {
-      const body = Object.fromEntries(new FormData(form));
-      const { token, user } = await api(isNew ? '/auth/signup' : '/auth/login', { method: 'POST', body });
+      const filled = Object.fromEntries(new FormData(form));
+      const body = mode === 'guest' ? guestAccount(filled.name) : filled;
+      const { token, user } = await api(mode === 'login' ? '/auth/login' : '/auth/signup', { method: 'POST', body });
       saveToken(token);
       onLogin(user);
       form.reset();
@@ -25,30 +34,43 @@ export default function AccountDialog({ ref, onLogin }) {
     }
   }
 
-  const action = isNew ? 'Sign up' : 'Log in';
+  function change(next) {
+    setError('');
+    onMode(next);
+  }
+
+  const isNew = mode === 'signup';
   return (
     <dialog ref={ref} aria-labelledby="account-title" onClose={() => setError('')}>
       <form onSubmit={submit}>
         <div className="dialog-top">
-          <h2 id="account-title">{action}</h2>
+          <h2 id="account-title">{TITLES[mode]}</h2>
           <button type="button" className="quiet" onClick={() => ref.current.close()}>Close</button>
         </div>
-        {isNew && <label>Name<input name="name" autoComplete="name" maxLength={40} required /></label>}
-        <label>Email<input name="email" type="email" autoComplete="email" required /></label>
-        <label>
-          Password
-          <input
-            name="password" type="password" required minLength={isNew ? 6 : 1}
-            autoComplete={isNew ? 'new-password' : 'current-password'}
-            aria-describedby={isNew ? 'password-help' : undefined}
-          />
-          {isNew && <small id="password-help">At least 6 characters</small>}
-        </label>
+        {mode !== 'login' && <label>Your name<input name="name" autoComplete="nickname" maxLength={40} required /></label>}
+        {mode === 'guest' ? (
+          <p className="soft">No email needed. You stay logged in on this phone for 7 days.</p>
+        ) : (
+          <>
+            <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+            <label>
+              Password
+              <input
+                name="password" type="password" required minLength={isNew ? 6 : 1}
+                autoComplete={isNew ? 'new-password' : 'current-password'}
+                aria-describedby={isNew ? 'password-help' : undefined}
+              />
+              {isNew && <small id="password-help">At least 6 characters</small>}
+            </label>
+          </>
+        )}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>{busy ? 'One moment…' : action}</button>
-        <button type="button" className="quiet" onClick={() => { setIsNew(!isNew); setError(''); }}>
-          {isNew ? 'I already have an account' : 'Create a new account'}
-        </button>
+        <button type="submit" disabled={busy}>{busy ? 'One moment…' : BUTTONS[mode]}</button>
+        <div className="other-ways">
+          {mode !== 'guest' && <button type="button" className="quiet" onClick={() => change('guest')}>Play as a guest</button>}
+          {mode !== 'login' && <button type="button" className="quiet" onClick={() => change('login')}>Log in</button>}
+          {mode !== 'signup' && <button type="button" className="quiet" onClick={() => change('signup')}>Create an account</button>}
+        </div>
       </form>
     </dialog>
   );

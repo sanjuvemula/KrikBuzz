@@ -21,7 +21,12 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState('live');
   const accountDialog = useRef(null);
-  const askToLogIn = () => accountDialog.current.showModal();
+  const [accountMode, setAccountMode] = useState('guest');
+  function openAccount(mode) {
+    setAccountMode(mode);
+    accountDialog.current.showModal();
+  }
+  const askToLogIn = () => openAccount('guest');
 
   useEffect(() => {
     if (!getToken()) return;
@@ -51,7 +56,7 @@ export default function App() {
               <button type="button" className="quiet" onClick={logOut}>Log out</button>
             </>
           ) : (
-            <button type="button" className="quiet" onClick={askToLogIn}>Log in</button>
+            <button type="button" className="quiet" onClick={() => openAccount('login')}>Log in</button>
           )}
         </div>
       </header>
@@ -81,7 +86,7 @@ export default function App() {
       </main>
 
       <Announcer ball={balls.at(-1)} />
-      <AccountDialog ref={accountDialog} onLogin={setUser} />
+      <AccountDialog ref={accountDialog} mode={accountMode} onMode={setAccountMode} onLogin={setUser} />
     </>
   );
 }

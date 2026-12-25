@@ -69,7 +69,7 @@ export default function ChatPanel({ live, user, askToLogIn }) {
           <button type="submit" disabled={busy || !text.trim()}>Send</button>
         </form>
       ) : (
-        <div className="write"><button type="button" onClick={askToLogIn}>Log in to chat</button></div>
+        <div className="write"><button type="button" onClick={askToLogIn}>Join the chat</button></div>
       )}
     </div>
   );

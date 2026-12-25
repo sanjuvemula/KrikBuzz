@@ -61,7 +61,7 @@ export default function PredictPanel({ live, user, askToLogIn }) {
         <p role="status">
           {placed && `You picked ${placed.bucket}. Your points come when the over ends.`}
           {!placed && status !== 'live' && 'Predictions open again when you are back online.'}
-          {!placed && status === 'live' && !user && 'Log in to play. Pick an answer to start.'}
+          {!placed && status === 'live' && !user && 'Pick an answer to start. All you need is a name.'}
         </p>
         {error && <p className="form-error" role="alert">{error}</p>}
       </section>
