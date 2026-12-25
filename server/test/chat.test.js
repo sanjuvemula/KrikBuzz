@@ -67,6 +67,13 @@ it('still chats when the AI is down, slow or talking nonsense', async () => {
   expect((await say('you bastard')).status).toBe(422);
 });
 
+it('asks the other model when the first one is busy', async () => {
+  ai.reply = ({ model, user }) => (model === 'big' ? { status: 503 } : { block: user.includes('BLOCK-ME') });
+  expect((await say('BLOCK-ME please')).status).toBe(422);
+  await say('Good over').expect(201);
+  expect(ai.requests.map(({ model }) => model)).toEqual(['big', 'small', 'big', 'small']);
+});
+
 it('stops calling the AI for a while after "too many requests"', async () => {
   ai.reply = () => ({ status: 429, headers: { 'retry-after': '30' } });
   await say('one').expect(201);

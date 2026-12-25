@@ -5,10 +5,20 @@ export class AiUnavailable extends Error {}
 export function createLlm({ baseUrl, apiKey, model, smartModel }) {
   const pausedUntil = new Map(); // after "too many requests", rest that model for a while
 
-  // Sends one question and returns the JSON object the model answered with.
-  async function askJson({ system, user, timeoutMs = 4000, maxTokens = 500, smart = false }) {
-    const chosen = (smart && smartModel) || model;
+  // Sends one question and returns the JSON object the model answered with. Free models are
+  // often busy, so if the first one fails, the other one gets a try.
+  async function askJson({ smart = false, ...question }) {
     if (!apiKey) throw new AiUnavailable('No AI key');
+    const [first, second] = smart && smartModel ? [smartModel, model] : [model, smartModel];
+    try {
+      return await askModel(first, question);
+    } catch (error) {
+      if (!second || second === first) throw error;
+      return askModel(second, question);
+    }
+  }
+
+  async function askModel(chosen, { system, user, timeoutMs = 4000, maxTokens = 500 }) {
     if ((pausedUntil.get(chosen) ?? 0) > Date.now()) throw new AiUnavailable('AI limit reached');
 
     let response;
