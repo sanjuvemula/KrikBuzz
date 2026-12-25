@@ -105,8 +105,11 @@ describe('commentary with the book that ships with the code', () => {
 
   it('gives every ball AI commentary with no AI at all', async () => {
     await restart({ apiKey: '' });
-    await server.bowl(60);
-    expect((await allBalls()).every((ball) => ball.commentary.source === 'ai')).toBe(true);
+    await server.bowl(120);
+    const balls = await allBalls();
+    expect(balls.every((ball) => ball.commentary.source === 'ai')).toBe(true);
+    const wrong = /\bthe (cover|point|third man|fine leg|square leg|midwicket|long on|long off)\b(?! (boundary|fence|rope|fielder))/i;
+    expect(balls.map((ball) => ball.commentary.text).filter((text) => wrong.test(text))).toEqual([]);
     expect(ai.requests).toHaveLength(0);
   });
 

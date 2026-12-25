@@ -28,7 +28,10 @@ export function slotsFor(ball) {
   return slots;
 }
 
-const fill = (line, slots) => line.replace(/\{(\w+)\}/g, (_, slot) => slots[slot]);
+// Cricket says "through cover", not "through the cover", but "the cover boundary" is right.
+const fill = (line, slots) => line
+  .replace(/\bthe \{zone\}(?! (boundary|fence|rope|fielder))/gi, '{zone}')
+  .replace(/\{(\w+)\}/g, (_, slot) => slots[slot]);
 
 const OUT_WORDS = /\b(wicket|dismiss\w*|stumped|lbw|caught|gone|departs?|walks? back)\b/i;
 const BIG_WORDS = /\b(boundary|maximum|rope)\b/i;
