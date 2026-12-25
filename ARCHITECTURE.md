@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
   Fans["Fans' browsers (React)"] -- "HTTP: login, predict, chat, ask" --> API
-  Fans <-- "WebSocket: balls, chat, points" --> Hub
+  Fans <-- "WebSocket: balls, chat, points, reactions" --> Hub
   subgraph Server["One Node process"]
     API["Express API"]
     Match["LiveMatch (simulator)"]
@@ -40,6 +40,17 @@ needs a ball at least every 3 seconds.
 - If no ball has come for a minute and the database answers a ping, `watchdog.js` stops the process and
   Render starts it again. The match continues from the stored balls.
 - If the database is down, the watchdog waits. A restart would not help.
+- If the AI key expires or its free limit is used up, the match looks the same. 732 lines written by the AI
+  are stored with the code, enough for every kind of ball. Chat keeps its word list, and simple questions
+  still get answers.
+
+## Seeing the score without waiting
+
+`firstPage.js` puts the score and the balls of this match inside the page itself, so the browser can
+draw them before it opens a connection. The page is built once per ball, not once per visitor.
+
+The browser also keeps the last page it saw. If the network is dead, or takes longer than 2.5 seconds, that
+page opens with the time of its score, and connects by itself.
 
 ## How a fan catches up
 
@@ -48,7 +59,10 @@ The browser remembers the last `seq` it received and sends it when reconnecting.
 1. The hub adds the fan to the room. Live balls for this fan now wait in a list.
 2. It reads every ball after `since` from MongoDB and sends them in order.
 3. It sends the waiting balls, skipping any already sent.
-4. The fan is live.
+4. The fan is live. If they missed three balls or more, a short message sums them up.
+
+A phone often loses network without telling the browser. Balls come every 2.5 seconds, so after 12 silent
+seconds the page stops saying "Live" and connects again.
 
 Joining before reading is the important part. If we read first, a ball bowled between the two steps
 would be lost.
@@ -75,15 +89,26 @@ The rule: **the AI never writes a number that a fan sees as a fact.**
 | Chat moderation | Decides whether a message is abuse | Runs a word list first, and alone if the AI is down |
 
 Two models share the work: one writes commentary, the other handles chat and questions, where a fan is
-waiting. If one is busy or over its limit, the other is asked.
+waiting. If that one is busy or over its limit, the commentary model is asked too.
 
 Simple questions such as "who is the top scorer?" are understood without AI, so they are instant and
 work even when the AI is down.
 
 **Why commentary is written per kind of ball.** The match bowls about 34,000 balls a day. Free AI
 plans allow only a tiny part of that. A line depends only on the ball's data, so balls of the same kind
-("four, yorker") can share lines. We ask the AI for up to 12 lines per kind, save them, and pick one
-for each ball. The line goes out with the ball, with no delay.
+("four, yorker") can share lines. There are 61 kinds with 12 lines each, written ahead of time and stored in
+`lines.json`. The line goes out with the ball, with no delay.
+
+**Live commentary.** While at least one fan is watching, the AI also writes about the exact ball, knowing the
+score: at most one every 5 seconds for fours, sixes and wickets, and every 15 seconds for the rest. That line
+replaces the first one a moment later. `AI_DAILY_BUDGET` (400 a day) stops one long evening from using up the
+free limit. An empty stadium costs nothing.
+
+## Win chance
+
+`forecast.js` plays the rest of the match 400 times with the same odds the simulator uses, and counts who
+wins. It runs in the fan's browser. The dice start from the ball's `seq`, so all fans see the same number. It
+is an honest number for this simulator, not a claim about real cricket.
 
 ## Data
 
@@ -107,7 +132,7 @@ Both servers run the match and both try to save the next ball. The unique index 
 lets one win. The other reads the winner's ball and carries on. So there is no leader to elect, and
 if one server dies the other simply keeps winning.
 
-Redis passes balls, chat and fan counts between them, and holds the chat limit so that both share it.
+Redis passes balls, chat, reactions and fan counts between them, and holds the chat limit so that both share it.
 If Redis goes down, fans still get every ball, because each server finds the other's balls in MongoDB.
 
 ## Security
@@ -115,6 +140,9 @@ If Redis goes down, fans still get every ball, because each server finds the oth
 - Passwords are hashed with bcrypt.
 - The token holds only the user's id. The role is read from the database on every request.
 - Signup ignores any role it is sent. Admins come only from environment variables.
+- A guest is a normal fan account with a random email and password made in the browser. Nobody can log in to
+  it from another device, so its points are lost when the login ends after 7 days.
+- Over the WebSocket a fan can only send a reaction. Three every half second are counted, the rest ignored.
 - Ten wrong passwords for one email pause that email for 15 minutes.
 - Questions and chat messages go to the AI as data. Even if someone tricks the AI, the worst it can do
   is pick a different true fact, or let a message through that the word list did not catch.
@@ -129,6 +157,7 @@ If Redis goes down, fans still get every ball, because each server finds the oth
 | Password hashing one at a time | 50 signups together cannot freeze the live feed | On a very slow server the last one waited 27 s in our test |
 | Saving before sending | A fan never sees a ball that can disappear | Adds one database write to the delay |
 | Code writes the answers | No invented stats | Only answers questions we have a fact for, in English |
+| Guests need only a name | A fan can play in seconds | One person can join many times and fill the leaderboard |
 | Chat continues if the AI is down | One broken service does not stop the fans | Only the word list protects chat during that time |
 
 ## What breaks first at 100,000 fans

@@ -11,8 +11,8 @@ Built by Sanju for India AI Open, Round 2 (Full Stack Developer, Build). MERN st
 
 "Live" means checked on the live link with `npm run check:live`, on top of the automated tests.
 
-On 25 Dec, 50 fans watched the live link for about 50 seconds. All 50 got every ball in order, the slowest
-after 591 ms. Ten of them were cut off halfway and got every ball they missed.
+On 26 Dec, 50 fans watched the live link for about 50 seconds. All 50 got every ball in order, the slowest
+after 564 ms. Ten of them were cut off halfway and got every ball they missed.
 
 | Requirement | Status | Where to look |
 |---|---|---|
@@ -26,6 +26,11 @@ after 591 ms. Ten of them were cut off halfway and got every ball they missed.
 | G1 Two servers with Redis | Tested locally with two processes. The live link runs one | `server/src/live/bus.js` |
 | G2 Innings summary | Live | `server/src/ai/summary.js` |
 | Bonus: offline scorecard (PWA) | Live | `client/public/sw.js` |
+| Extra: the score is already in the page, so a new visitor sees it before the live connection opens | Live | `server/src/lib/firstPage.js` |
+| Extra: win chance, from 400 simulated finishes after every ball | Live | `shared/forecast.js` |
+| Extra: reactions that every fan sees, and joining with only a name | Live | `client/src/components/CrowdBar.jsx`, `AccountDialog.jsx` |
+| Extra: runs chart, big moments only, what you missed while away, sharing, dark mode | Live, but sharing was only tried on a computer, where it copies the score | `client/src/components` |
+| Extra: commentary read aloud | Tested locally on a computer. Not yet tried on a phone | `client/src/components/CrowdBar.jsx` |
 | Bonus: wicket notifications | Live, checked in Edge on Windows. Not yet tried on a phone | `server/src/services/push.js` |
 | Bonus: voice "Ask the match" | Live. It listens, answers and speaks, but was only tried with a computer voice, which Chrome misheard | `client/src/components/AskPanel.jsx` |
 
@@ -51,6 +56,7 @@ To work on the website with instant reload, also run `npm run dev:client` and op
 | `npm run loadtest -- <link> 50 60` | 50 fans for about a minute. Drops 10 of them halfway and checks their replay |
 | `npm run check:live -- <link>` | Goes through the whole contract on a running server, in under two minutes |
 | `npm run check:ai` | Tries your AI key with real questions |
+| `npm run write:lines` | Asks the AI for any commentary lines missing from `server/src/ai/lines.json` |
 | `npm run keys` | Prints new secrets for `.env` |
 
 The first `npm test` downloads MongoDB (about 900 MB), so give it a few minutes. After that it takes about
@@ -99,3 +105,4 @@ any over that has not started. The app offers the next one.
 | 24 Dec | Review, test setup, watchdog, live link check | The assistant reviewed the code against the brief and wrote the fixes | Restart only when the match is stuck and the database is fine, because a restart can't fix a database | Hung a match on purpose and saw the server exit. Clicked through every screen in Chrome at 320, 390 and 1280 px, which showed a leaderboard that stayed empty after the first prediction |
 | 25 Dec | Going live, Gemini | The assistant tested the deployed site, set up Gemini and updated the docs | Gemini instead of Groq, because Groq's page now shows a much lower daily limit | `check:live` and the 50-fan test on the live link, and 13 real questions, messages and commentary requests to Gemini. On the live link an abusive Hinglish message got through because the model was too slow. Chat now uses the faster model, and the other one if it is busy |
 | 25 Dec | Wicket notifications and voice | The assistant tested both on the live link in real browsers | Log alerts that fail, because the server used to stay silent | A real wicket on the live link showed a notification in Edge. Chrome showed none, because its notifications were turned off in Windows |
+| 25 and 26 Dec | Working until 31 January without anyone, faster first view, new features | I asked for a score with no waiting, commentary that survives an expired AI key, and a better design. The assistant wrote the code and tests | 732 lines written by Gemini are stored with the code. New lines are asked for only while a fan is watching, up to a daily limit | 87 automated tests, `check:live` and 50 fans on the live link. A match run at high speed for 32 games: memory stayed at about 260 MB. Freezing the network showed that the page still said "Live" for more than 20 seconds. It now notices within 12 |
