@@ -20,6 +20,13 @@ flowchart LR
   Hub <-. "only with two servers" .-> Redis[(Redis)]
 ```
 
+## Website on Vercel
+
+The Render service serves the website too, but the website can also be hosted on Vercel with `vercel.json`.
+Vercel then forwards `/api` to Render, and the browser opens the WebSocket straight to Render. The match itself
+cannot run on Vercel, because it needs a process that never stops. On Vercel the page arrives without the score
+inside it, so the first view takes one more request.
+
 ## The life of a ball
 
 1. `delivery.js` picks a random result using weighted odds.

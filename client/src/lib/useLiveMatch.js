@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { firstScore, saveMatch } from './savedMatch.js';
 
+// Where the WebSocket is. Only a website hosted apart from the server (Vercel) needs to set it.
+const SERVER = import.meta.env.VITE_SERVER_URL || window.location.href;
 const LONGEST_WAIT_MS = 8000;
 const SILENCE_MS = 12_000; // balls come every 2.5 s, so this much silence means trouble
 const SAVE_EVERY_MS = 10_000;
@@ -166,7 +168,7 @@ export function useLiveMatch(matchId) {
         }
       }
       caughtUp = false;
-      const url = new URL(`/ws?matchId=${matchId}&since=${lastSeq}`, window.location.href);
+      const url = new URL(`/ws?matchId=${matchId}&since=${lastSeq}`, SERVER);
       url.protocol = url.protocol.replace('http', 'ws');
       const opened = new WebSocket(url);
       ws = opened;
