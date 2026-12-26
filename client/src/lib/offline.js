@@ -13,7 +13,7 @@ export async function setUpOffline() {
     const [cacheName] = await caches.keys().then((names) => (names.length ? names : ['krikbuzz-v1']));
     const cache = await caches.open(cacheName);
     await removeOldFiles(cache, files);
-    await cache.addAll(['/', '/favicon.svg', '/manifest.webmanifest', ...new Set(files)]);
+    await cache.addAll(['/', '/favicon.svg', '/manifest.webmanifest', '/theme.js', ...new Set(files)]);
   } catch (error) {
     console.warn('Offline mode is not available:', error);
   }

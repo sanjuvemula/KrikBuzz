@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isDark, setDark } from '../lib/theme.js';
 import WicketAlerts from './WicketAlerts.jsx';
 import { describeBall } from '../../../shared/describe.js';
 import { REACTIONS } from '../../../shared/reactions.js';
@@ -11,6 +12,7 @@ export default function Menu({ ref, live, now, user, onlyBig, onOnlyBig, onLogIn
   const { match, balls, fans, status, react } = live;
   const last = balls.at(-1);
   const [listening, setListening] = useState(false);
+  const [dark, chooseDark] = useState(isDark);
   const [note, setNote] = useState('');
   useSpokenCommentary(last, listening);
   const close = () => ref.current.close();
@@ -44,6 +46,7 @@ export default function Menu({ ref, live, now, user, onlyBig, onOnlyBig, onLogIn
       )}
       <WicketAlerts matchId={match.id} onNote={setNote} />
       <Switch on={onlyBig} onClick={() => onOnlyBig(!onlyBig)}>Show only big moments</Switch>
+      <Switch on={dark} onClick={() => { setDark(!dark); chooseDark(!dark); }}>Dark theme</Switch>
       <button type="button" className="item" onClick={share}>Share the score</button>
       {user
         ? <button type="button" className="item" onClick={onLogOut}>Log out<span className="account-name">{user.name}</span></button>
