@@ -3,7 +3,8 @@ import { formatOvers, OVERS_PER_INNINGS, runRate } from '../../../shared/scoring
 import { ballKind, ballMark } from '../../../shared/describe.js';
 import { api } from '../lib/api.js';
 import Moment from './Moment.jsx';
-import WinChance from './WinChance.jsx';
+import MatchTools from './MatchTools.jsx';
+import { teamLook } from '../lib/teams.js';
 
 const TOTAL_BALLS = OVERS_PER_INNINGS * 6;
 
@@ -17,15 +18,21 @@ export default function Scoreboard({ live, innings, isAdmin }) {
   return (
     <section className="board" aria-label="Live score">
       <div className="board-top">
-        <h2>{now.battingTeam}</h2>
-        <Connection status={status} savedAt={savedAt} />
+        <Connection status={status} savedAt={savedAt} fans={fans} />
+        <MatchTools last={last} now={now} matchId={match.id} />
+      </div>
+
+      <div className="teams">
+        <h2><Badge name={now.battingTeam} />{now.battingTeam}</h2>
+        <p className="other-team">
+          <Badge name={now.bowlingTeam} />
+          {now.number === 2 ? `${innings[0].runs}/${innings[0].wickets}` : 'Yet to bat'}
+        </p>
       </div>
 
       <p className="visually-hidden">{`${now.runs} for ${now.wickets} after ${formatOvers(now.legalBalls)} overs`}</p>
-      <div className="score" aria-hidden="true" data-digits={`${now.runs}${now.wickets}`.length}>
-        <Plates value={now.runs} />
-        <span className="slash">/</span>
-        <Plates value={now.wickets} />
+      <div className="score" aria-hidden="true">
+        <Digits value={now.runs} /><span className="slash">/</span><Digits value={now.wickets} />
         <div className="overs">
           <strong>{formatOvers(now.legalBalls)}</strong>
           <span>of {OVERS_PER_INNINGS} overs</span>
@@ -35,24 +42,20 @@ export default function Scoreboard({ live, innings, isAdmin }) {
 
       <p className="situation">{last.result ?? situation(now, innings[0])}</p>
 
-      <div className="board-detail">
-        <ol className="this-over" aria-label={`Over ${last.over}`}>
-          {thisOver.map((ball) => (
-            <li key={ball.seq} className={`mark ${ballKind(ball)}`}>{ballMark(ball)}</li>
-          ))}
-        </ol>
-
-        <WinChance innings={innings} seq={last.seq} match={match} />
-        <Players now={now} last={last} />
-        <p className="board-foot">
-          {match.title}, match {last.game}
-          {fans !== null && status === 'live' && <span>{fans} {fans === 1 ? 'fan' : 'fans'} watching</span>}
-        </p>
-        {isAdmin && <BowlButton matchId={match.id} />}
-      </div>
+      <ol className="this-over" aria-label={`Over ${last.over}`}>
+        {thisOver.map((ball) => (
+          <li key={ball.seq} className={`mark ${ballKind(ball)}`}>{ballMark(ball)}</li>
+        ))}
+      </ol>
+      {isAdmin && <BowlButton matchId={match.id} />}
     </section>
   );
 }
+
+const Badge = ({ name }) => {
+  const { short, colour } = teamLook(name);
+  return <span className="badge" style={{ background: colour }} aria-hidden="true">{short}</span>;
+};
 
 function situation(now, first) {
   const rate = `Run rate ${runRate(now.runs, now.legalBalls).toFixed(2)}`;
@@ -63,39 +66,45 @@ function situation(now, first) {
   return `Need ${need} from ${left} ${left === 1 ? 'ball' : 'balls'} to pass ${first.runs}. ${rate}`;
 }
 
-// Each digit hangs on its own plate, like a ground scoreboard, and only changed plates drop.
-function Plates({ value }) {
+// Only the digits that change move.
+function Digits({ value }) {
   return String(value).split('').map((digit, place, digits) => (
-    <span className="plate" key={`${digits.length - place}-${digit}`}>{digit}</span>
+    <span className="digit" key={`${digits.length - place}-${digit}`}>{digit}</span>
   ));
 }
 
-function Players({ now, last }) {
+// The two batters and the bowler, on their own card.
+export function Players({ now, last, title }) {
   const batters = [last.striker, last.nonStriker]
     .map((name) => now.batters.find((batter) => batter.name === name));
   const bowler = now.bowlers.find(({ name }) => name === last.bowler);
   return (
-    <dl className="players">
-      {batters.map((batter) => (
-        <div key={batter.name} className={batter.out ? 'gone' : undefined}>
-          <dt>
-            {batter.name}
-            {batter.name === now.striker && <span className="on-strike"> on strike</span>}
-            {batter.out && <span className="on-strike"> out</span>}
-          </dt>
-          <dd><strong>{batter.runs}</strong> ({batter.balls})</dd>
+    <section className="players" aria-label="At the crease">
+      <dl>
+        {batters.map((batter) => (
+          <div key={batter.name} className={batter.out ? 'gone' : undefined}>
+            <dt>
+              {batter.name}
+              {batter.name === now.striker && <span className="on-strike"> on strike</span>}
+              {batter.out && <span className="on-strike"> out</span>}
+            </dt>
+            <dd><strong>{batter.runs}</strong> ({batter.balls})</dd>
+          </div>
+        ))}
+        <div className="bowling">
+          <dt>{bowler.name} <span className="on-strike">bowling</span></dt>
+          <dd><strong>{bowler.wickets}/{bowler.runs}</strong> ({formatOvers(bowler.legalBalls)})</dd>
         </div>
-      ))}
-      <div className="bowling">
-        <dt>{bowler.name} <span className="on-strike">bowling</span></dt>
-        <dd><strong>{bowler.wickets}/{bowler.runs}</strong> ({formatOvers(bowler.legalBalls)})</dd>
-      </div>
-    </dl>
+      </dl>
+      <p className="soft">{title}, match {last.game}</p>
+    </section>
   );
 }
 
-function Connection({ status, savedAt }) {
-  if (status === 'live') return <p className="connection is-live" role="status">Live</p>;
+function Connection({ status, savedAt, fans }) {
+  if (status === 'live') {
+    return <p className="connection is-live"><strong role="status">Live</strong>{fans !== null && <span>{fans} {fans === 1 ? 'fan' : 'fans'} watching</span>}</p>;
+  }
   const time = savedAt && new Date(savedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const isOld = savedAt && Date.now() - savedAt > 60_000;
   const text = {
