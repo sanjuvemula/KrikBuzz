@@ -218,8 +218,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .stack { display: grid; gap: var(--gap); }
 .stack > section { padding: 1.1rem; }
 .stack h3 { font-size: 1.25rem; margin-bottom: 0.4rem; }
-.soft, .note { color: var(--soft); }
-.note { padding: 1rem 0; font-size: 0.875rem; }
+.soft { color: var(--soft); }
 
 /* Predict */
 .buckets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 1rem 0 0.75rem; }

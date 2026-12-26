@@ -19,9 +19,6 @@ export default function BallFeed({ balls, summaries, onlyBig, onShowAll }) {
           summary={summaryOf(over.balls[0]) || null}
         />
       ))}
-      {balls.some((ball) => ball.commentary && ball.commentary.source !== 'auto') && (
-        <p className="note">AI writes the commentary: some lines live, about that exact ball, and the rest ahead of time for each kind of ball. The score comes only from the balls bowled.</p>
-      )}
     </section>
   );
 }
