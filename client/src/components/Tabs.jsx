@@ -1,5 +1,4 @@
 import { useRef } from 'react';
-import { TAB_ICONS } from './icons.jsx';
 
 // Tabs that follow the usual keyboard rules: arrow keys move, Tab goes into the content.
 export default function Tabs({ tabs, active, onChange }) {
@@ -28,7 +27,7 @@ export default function Tabs({ tabs, active, onChange }) {
             tabIndex={tab.id === active ? 0 : -1}
             onClick={() => onChange(tab.id)}
           >
-            {TAB_ICONS[tab.id]}{tab.label}
+            {tab.label}
           </button>
         ))}
       </div>

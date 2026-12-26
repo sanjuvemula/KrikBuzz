@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { forecast } from '../../../shared/forecast.js';
-import { teamLook } from '../lib/teams.js';
 
 // Works out who is likely to win by playing the rest of the match many times.
 export default function WinChance({ innings, seq }) {
@@ -14,7 +13,7 @@ export default function WinChance({ innings, seq }) {
         <span><strong>{100 - firstTeam}%</strong> {first.bowlingTeam}</span>
       </div>
       <div className="chance-bar" aria-hidden="true"><span style={{ width: `${firstTeam}%` }} /></div>
-      {total && <p className="soft">{teamLook(first.battingTeam).short} are heading for {total[0]} to {total[1]}</p>}
+      {total && <p className="soft">{first.battingTeam} are heading for {total[0]} to {total[1]}</p>}
     </section>
   );
 }

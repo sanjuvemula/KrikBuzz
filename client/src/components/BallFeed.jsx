@@ -1,27 +1,28 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { ballKind, ballMark, describeBall } from '../../../shared/describe.js';
-import { teamLook } from '../lib/teams.js';
 
-// The newest ball is left out of the list, because it has its own card above.
-export default function BallFeed({ balls, summaries }) {
+// One line for each ball. The newest ball is left out, because it has its own card above.
+export default function BallFeed({ balls, summaries, onlyBig, onShowAll }) {
   const newest = balls.at(-1).seq;
   const overs = useMemo(() => groupByOver(balls), [balls]);
-  const [onlyBig, setOnlyBig] = useState(false);
   const summaryOf = (ball) => ball.inningsEnd
     && summaries.find((one) => one.game === ball.game && one.innings === ball.innings);
   return (
-    <>
-      <div className="feed-tools">
-        <div role="group" aria-label="Balls to show">
-          <button type="button" aria-pressed={!onlyBig} onClick={() => setOnlyBig(false)}>Every ball</button>
-          <button type="button" aria-pressed={onlyBig} onClick={() => setOnlyBig(true)}>Big moments</button>
-        </div>
-      </div>
-      {overs.map((over) => <Over key={over.key} balls={over.balls} onlyBig={onlyBig} newest={over.balls[0].seq === newest ? newest : null} summary={summaryOf(over.balls[0]) || null} />)}
+    <section>
+      <h2 className="feed-title">
+        {onlyBig ? 'Big moments' : 'Earlier balls'}
+        {onlyBig && <button type="button" className="quiet" onClick={onShowAll}>Show every ball</button>}
+      </h2>
+      {overs.map((over) => (
+        <Over
+          key={over.key} balls={over.balls} onlyBig={onlyBig} newest={over.balls[0].seq === newest ? newest : null}
+          summary={summaryOf(over.balls[0]) || null}
+        />
+      ))}
       {balls.some((ball) => ball.commentary && ball.commentary.source !== 'auto') && (
         <p className="note">AI writes the commentary: some lines live, about that exact ball, and the rest ahead of time for each kind of ball. The score comes only from the balls bowled.</p>
       )}
-    </>
+    </section>
   );
 }
 
@@ -47,13 +48,10 @@ const Over = memo(({ balls, summary, onlyBig, newest }) => {
   if (!shown.length && !last.inningsEnd) return null;
   const runs = balls.reduce((sum, ball) => sum + ball.batRuns + ball.extraRuns, 0);
   return (
-    <section className="over" style={{ '--team': teamLook(last.battingTeam).colour }}>
+    <section className="over">
       {last.inningsEnd && <InningsEnd ball={last} summary={summary} />}
-      <h3>
-        <span>Over {last.over}<small>{runs} {runs === 1 ? 'run' : 'runs'}</small></span>
-        <span className="over-score">{last.battingTeam} {last.score.runs}/{last.score.wickets}</span>
-      </h3>
-      <ol>{shown.map((ball) => <BallRow key={ball.seq} ball={ball} />)}</ol>
+      <h3>Over {last.over}<span>{runs} {runs === 1 ? 'run' : 'runs'}</span><span>{last.score.runs}/{last.score.wickets}</span></h3>
+      {shown.map((ball) => <BallRow key={ball.seq} ball={ball} />)}
     </section>
   );
 }, sameOver);
@@ -71,18 +69,13 @@ function InningsEnd({ ball, summary }) {
   );
 }
 
+// Tap a line to see who bowled it and what happened.
 const BallRow = memo(({ ball }) => {
   const kind = ballKind(ball);
-  const plain = describeBall(ball);
-  const line = ball.commentary?.text ?? plain;
   return (
-    <li className={`ball ${kind}`}>
-      <span className="ball-number">{ball.over - 1}.{ball.ballInOver}</span>
-      <span className={`mark ${kind}`} aria-hidden="true">{ballMark(ball)}</span>
-      <div>
-        <p className="ball-text">{line}</p>
-        {kind !== 'dot' && <p className="ball-players">{ball.bowler} to {ball.striker}{line !== plain && `: ${plain.toLowerCase().startsWith(ball.striker.toLowerCase()) ? plain : plain.replace(/^./, (letter) => letter.toLowerCase())}`}</p>}
-      </div>
-    </li>
+    <details className={`ball ${kind}`}>
+      <summary><span className={`mark ${kind}`}>{ballMark(ball)}</span><span>{ball.commentary?.text ?? describeBall(ball)}</span></summary>
+      <p className="soft">Ball {ball.over - 1}.{ball.ballInOver}, {ball.bowler} to {ball.striker}. {describeBall(ball)}.</p>
+    </details>
   );
 });

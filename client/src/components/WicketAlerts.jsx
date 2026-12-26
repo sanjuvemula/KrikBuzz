@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
-import { Bell } from './icons.jsx';
+import { Switch } from './Menu.jsx';
 
 const ON = 'You’ll hear about every wicket in this match and the next one.';
 const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -37,9 +37,5 @@ export default function WicketAlerts({ matchId, onNote }) {
     }
   }
 
-  return (
-    <button type="button" className="icon" aria-label="Wicket alerts" title="Wicket alerts" aria-pressed={on} disabled={busy} onClick={turnOn}>
-      <Bell />
-    </button>
-  );
+  return <Switch on={on} disabled={busy} onClick={turnOn}>Wicket alerts</Switch>;
 }

@@ -59,7 +59,7 @@ export default function AskPanel({ matchId }) {
         <form className="write" onSubmit={(event) => { event.preventDefault(); ask(text); }}>
           <label htmlFor="ask-text" className="visually-hidden">Your question</label>
           <input
-            id="ask-text" value={text} maxLength={200} autoComplete="off" placeholder="Who is the top scorer?"
+            id="ask-text" value={text} maxLength={200} autoComplete="off" placeholder="Your question"
             onChange={(event) => setText(event.target.value)}
           />
           <button type="submit" disabled={!text.trim()}>Ask</button>
