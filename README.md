@@ -7,6 +7,9 @@ Built by Sanju for India AI Open, Round 2 (Full Stack Developer, Build). MERN st
 
 **Live link:** https://krikbuzz-live-ogrk.onrender.com
 
+**Website on Vercel:** https://krikbuzz-live-sandy-five.vercel.app. The same website, using the server on Render. The API and
+WebSocket are on the Render link.
+
 ## Feature status
 
 "Live" means checked on the live link with `npm run check:live`, on top of the automated tests.
