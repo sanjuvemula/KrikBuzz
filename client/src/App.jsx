@@ -15,7 +15,7 @@ import Scoreboard, { Connection, Players } from './components/Scoreboard.jsx';
 import Scorecard from './components/Scorecard.jsx';
 import Tabs from './components/Tabs.jsx';
 import WinChance from './components/WinChance.jsx';
-import { api, getToken, saveToken } from './lib/api.js';
+import { api, getToken, loggedOut, saveToken } from './lib/api.js';
 import { useLiveMatch } from './lib/useLiveMatch.js';
 
 export default function App() {
@@ -34,10 +34,16 @@ export default function App() {
   const askToLogIn = () => openAccount('guest');
 
   useEffect(() => {
-    if (!getToken()) return;
-    api('/auth/me').then(({ user: me }) => setUser(me)).catch((error) => {
-      if (error.status === 401) saveToken(null);
-    });
+    if (getToken()) api('/auth/me').then(({ user: me }) => setUser(me)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    function onLoggedOut({ detail }) {
+      setUser(null);
+      if (detail.wasActing) openAccount('guest');
+    }
+    loggedOut.addEventListener('loggedout', onLoggedOut);
+    return () => loggedOut.removeEventListener('loggedout', onLoggedOut);
   }, []);
 
   const game = balls.at(-1)?.game;
