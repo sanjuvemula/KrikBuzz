@@ -17,7 +17,7 @@ function makeLines(balls) {
     const line = lines[ball.innings - 1] ??= { team: ball.battingTeam, runsAt: [0], wickets: [] };
     if (isLegal(ball)) line.runsAt.push(ball.score.runs);
     else line.runsAt[line.runsAt.length - 1] = ball.score.runs;
-    if (ball.wicket) line.wickets.push({ at: line.runsAt.length - 1, runs: ball.score.runs });
+    if (ball.wicket) line.wickets.push({ seq: ball.seq, at: line.runsAt.length - 1 });
   }
   return lines;
 }
@@ -75,7 +75,7 @@ export default function RunsChart({ balls }) {
         {lines.map((line, i) => (
           <g key={line.team} className={`line-${i + 1}`}>
             <polyline points={line.runsAt.map((runs, ball) => `${x(ball)},${y(runs)}`).join(' ')} />
-            {line.wickets.map((wicket) => <circle key={`${wicket.at}-${wicket.runs}`} cx={x(wicket.at)} cy={y(wicket.runs)} r="4.5" />)}
+            {line.wickets.map((wicket) => <circle key={wicket.seq} cx={x(wicket.at)} cy={y(line.runsAt[wicket.at])} r="4.5" />)}
           </g>
         ))}
       </svg>
