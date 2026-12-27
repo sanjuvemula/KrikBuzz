@@ -287,6 +287,16 @@ describe('ask the match', () => {
     await server.api.post('/api/matches/demo/ask').send({ question: 'x'.repeat(201) }).expect(400);
   });
 
+  it('takes the last over to be the last finished one, even after a wide starts the next', () => {
+    const ball = (over, batRuns, extraType = null) => ({ innings: 1, over, bowler: `Bowler ${over}`, batRuns, extraType, extraRuns: extraType ? 1 : 0, wicket: null, inningsEnd: false });
+    const answer = (balls, fact) => writeAnswer([{ fact }], { balls, teams: TEAMS.slice(0, 2), innings: [{ number: 1 }] });
+    const first = Array.from({ length: 6 }, () => ball(1, 1));
+    expect(answer(first.slice(0, 5), 'last_over')).toBe('No over has finished yet.');
+    const balls = [...first, { ...ball(2, 0, 'wide'), score: { overs: '1.0' } }];
+    expect(answer(balls, 'last_over')).toBe('Over 1 of innings 1, bowled by Bowler 1, had 6 runs and 0 wickets.');
+    expect(answer(balls, 'over')).toBe('Over 2 of innings 1, bowled by Bowler 2, has 1 run and 0 wickets so far.');
+  });
+
   it('has an answer for every fact at every moment of a match', async () => {
     const teams = TEAMS.slice(0, 2);
     const player = teams[0].players[0];

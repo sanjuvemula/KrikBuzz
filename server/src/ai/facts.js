@@ -1,4 +1,4 @@
-import { formatOvers, isInningsOver, matchResult, OVERS_PER_INNINGS, runRate } from '../../../shared/scoring.js';
+import { BALLS_PER_OVER, formatOvers, isInningsOver, isLegal, matchResult, OVERS_PER_INNINGS, runRate } from '../../../shared/scoring.js';
 import { describeBall } from '../../../shared/describe.js';
 
 // Every answer in "Ask the match" is written here, by code, from stored balls.
@@ -86,10 +86,23 @@ function overRuns(game, { over, innings }) {
   const wanted = over ?? newest?.over;
   const balls = game.balls.filter((ball) => ball.innings === number && ball.over === wanted);
   if (!balls.length) return `Over ${wanted} of innings ${number} has not been bowled.`;
+  return overText(balls);
+}
+
+const isFinished = (balls) => balls.at(-1).inningsEnd || balls.filter(isLegal).length >= BALLS_PER_OVER;
+
+// The last over that is finished, because the one being bowled now is not the last one yet.
+function lastOver(game, { innings }) {
+  const balls = game.balls.filter((ball) => !innings || ball.innings === innings);
+  const finished = Object.values(Object.groupBy(balls, (ball) => `${ball.innings}-${ball.over}`)).filter(isFinished);
+  return finished.length ? overText(finished.at(-1)) : 'No over has finished yet.';
+}
+
+function overText(balls) {
   const runs = balls.reduce((sum, ball) => sum + ball.batRuns + ball.extraRuns, 0);
   const wickets = balls.filter((ball) => ball.wicket).length;
-  const unfinished = wanted === newest.over && !newest.inningsEnd && !newest.score.overs.endsWith('.0');
-  return `Over ${wanted} of innings ${number}, bowled by ${balls[0].bowler}, ${unfinished ? 'has' : 'had'} ${count(runs, 'run')} and ${count(wickets, 'wicket')}${unfinished ? ' so far' : ''}.`;
+  const unfinished = !isFinished(balls);
+  return `Over ${balls[0].over} of innings ${balls[0].innings}, bowled by ${balls[0].bowler}, ${unfinished ? 'has' : 'had'} ${count(runs, 'run')} and ${count(wickets, 'wicket')}${unfinished ? ' so far' : ''}.`;
 }
 
 function bestOver(game) {
@@ -149,7 +162,8 @@ export const FACTS = {
     answer: (game) => `${now(game).battingTeam} are scoring at ${runRate(now(game).runs, now(game).legalBalls)} runs an over.`,
   },
   chase: { about: 'the target, runs needed, balls left or required run rate', answer: chase },
-  over: { about: 'runs or wickets in one over, or the latest over (optional "over" and "innings")', answer: overRuns },
+  over: { about: 'runs or wickets in one over, or in the over being bowled now (optional "over" and "innings")', answer: overRuns },
+  last_over: { about: 'what happened in the last finished over', answer: lastOver },
   best_over: { about: 'the over with the most runs', answer: bestOver },
   last_ball: { about: 'what happened on the last ball', answer: (game) => {
     const ball = game.balls.at(-1);
