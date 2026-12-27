@@ -1,10 +1,12 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ballKind, ballMark, describeBall } from '../../../shared/describe.js';
 
 // One line for each ball. The newest ball is left out, because it has its own card above.
+// Only the newest over is open, so the page stays short. Big moments are few, so all of them show.
 export default function BallFeed({ balls, summaries, onlyBig, onShowAll }) {
   const newest = balls.at(-1).seq;
   const overs = useMemo(() => groupByOver(balls), [balls]);
+  const current = overs.find((over) => over.balls.some((ball) => ball.seq !== newest))?.key;
   const summaryOf = (ball) => ball.inningsEnd
     && summaries.find((one) => one.game === ball.game && one.innings === ball.innings);
   return (
@@ -15,7 +17,8 @@ export default function BallFeed({ balls, summaries, onlyBig, onShowAll }) {
       </h2>
       {overs.map((over) => (
         <Over
-          key={over.key} balls={over.balls} onlyBig={onlyBig} newest={over.balls[0].seq === newest ? newest : null}
+          key={over.key} balls={over.balls} onlyBig={onlyBig} startsOpen={onlyBig || over.key === current}
+          newest={over.balls[0].seq === newest ? newest : null}
           summary={summaryOf(over.balls[0]) || null}
         />
       ))}
@@ -37,21 +40,33 @@ function groupByOver(balls) {
 const isBig = (ball) => ['wicket', 'four', 'six'].includes(ballKind(ball));
 
 const sameOver = (before, after) => before.summary === after.summary && before.onlyBig === after.onlyBig && before.newest === after.newest
+  && before.startsOpen === after.startsOpen
   && before.balls.length === after.balls.length && before.balls.every((ball, i) => ball === after.balls[i]);
 
-const Over = memo(({ balls, summary, onlyBig, newest }) => {
+const Over = memo(({ balls, summary, onlyBig, newest, startsOpen }) => {
+  const [chosen, setChosen] = useState(null); // what the fan tapped wins
+  const open = chosen ?? startsOpen;
   const last = balls[0];
   const shown = balls.filter((ball) => ball.seq !== newest && (!onlyBig || isBig(ball)));
   if (!shown.length && !last.inningsEnd) return null;
   const runs = balls.reduce((sum, ball) => sum + ball.batRuns + ball.extraRuns, 0);
+  const wickets = balls.filter((ball) => ball.wicket).length;
   return (
-    <section className="over">
+    <section className={`over ${open ? 'is-open' : ''}`}>
       {last.inningsEnd && <InningsEnd ball={last} summary={summary} />}
-      <h3>Over {last.over}<span>{runs} {runs === 1 ? 'run' : 'runs'}</span><span>{last.score.runs}/{last.score.wickets}</span></h3>
-      {shown.map((ball) => <BallRow key={ball.seq} ball={ball} />)}
+      <h3>
+        <button type="button" aria-expanded={open} onClick={() => setChosen(!open)}>
+          Over {last.over}
+          <span>{count(runs, 'run')}{wickets > 0 && <strong>, {count(wickets, 'wicket')}</strong>}</span>
+          <span>{last.score.runs}/{last.score.wickets}</span>
+        </button>
+      </h3>
+      {open && shown.map((ball) => <BallRow key={ball.seq} ball={ball} />)}
     </section>
   );
 }, sameOver);
+
+const count = (number, word) => `${number} ${word}${number === 1 ? '' : 's'}`;
 
 function InningsEnd({ ball, summary }) {
   const { battingTeam, bowlingTeam, score, result } = ball;
