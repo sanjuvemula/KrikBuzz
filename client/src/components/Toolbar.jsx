@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { isDark, setDark } from '../lib/theme.js';
 import WicketAlerts from './WicketAlerts.jsx';
 import { describeBall } from '../../../shared/describe.js';
 import { REACTIONS } from '../../../shared/reactions.js';
@@ -7,15 +6,20 @@ import { formatOvers } from '../../../shared/scoring.js';
 
 const LABELS = { fire: 'On fire', clap: 'Well played', wow: 'Wow', heartbreak: 'Heartbreak' };
 
-// Everything that is not the match itself: reactions, listening, alerts, sharing and your account.
-export default function Menu({ ref, live, now, user, onlyBig, onOnlyBig, onLogIn, onLogOut }) {
+const NOTE_MS = 6000;
+
+// Reactions, listening, alerts and sharing, always in view on the Match tab.
+export default function Toolbar({ live, now }) {
   const { match, balls, fans, status, react } = live;
   const last = balls.at(-1);
   const [listening, setListening] = useState(false);
-  const [dark, chooseDark] = useState(isDark);
   const [note, setNote] = useState('');
   useSpokenCommentary(last, listening);
-  const close = () => ref.current.close();
+  useEffect(() => {
+    if (!note) return undefined;
+    const timer = setTimeout(() => setNote(''), NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [note]);
 
   async function share() {
     const text = `${now.battingTeam} ${now.runs}/${now.wickets} after ${formatOvers(now.legalBalls)} overs. Watch it live on Krikbuzz Live`;
@@ -31,35 +35,24 @@ export default function Menu({ ref, live, now, user, onlyBig, onOnlyBig, onLogIn
   }
 
   return (
-    <dialog ref={ref} className="menu" aria-labelledby="menu-title" onClose={() => setNote('')}>
-      <div className="dialog-top">
-        <h2 id="menu-title">Menu</h2>
-        <button type="button" className="quiet" onClick={close}>Close</button>
-      </div>
+    <div className="toolbar">
       <div className="emoji" role="group" aria-label="React with other fans">
         {Object.entries(REACTIONS).map(([name, emoji]) => (
-          <button key={name} type="button" aria-label={LABELS[name]} disabled={status !== 'live'} onClick={() => { react(name); close(); }}>{emoji}</button>
+          <button key={name} type="button" aria-label={LABELS[name]} title={LABELS[name]} disabled={status !== 'live'} onClick={() => react(name)}>{emoji}</button>
         ))}
       </div>
-      {'speechSynthesis' in window && (
-        <Switch on={listening} onClick={() => setListening(!listening)}>Listen to commentary</Switch>
-      )}
-      <WicketAlerts matchId={match.id} onNote={setNote} />
-      <Switch on={onlyBig} onClick={() => onOnlyBig(!onlyBig)}>Show only big moments</Switch>
-      <Switch on={dark} onClick={() => { setDark(!dark); chooseDark(!dark); }}>Dark theme</Switch>
-      <button type="button" className="item" onClick={share}>Share the score</button>
-      {user
-        ? <button type="button" className="item" onClick={onLogOut}>Log out<span className="account-name">{user.name}</span></button>
-        : <button type="button" className="item" onClick={() => { close(); onLogIn(); }}>Log in</button>}
-      <p className="menu-note" role="status">{note}</p>
-      <p className="soft">{match.title}, match {last.game}{fans !== null && `. ${fans} ${fans === 1 ? 'fan' : 'fans'} watching`}</p>
-    </dialog>
+      <div className="actions">
+        {'speechSynthesis' in window && (
+          <button type="button" className="tool" aria-pressed={listening} onClick={() => setListening(!listening)}>Listen</button>
+        )}
+        <WicketAlerts matchId={match.id} onNote={setNote} />
+        <button type="button" className="tool" onClick={share}>Share score</button>
+      </div>
+      {!note && <p className="soft">{match.title}, match {last.game}{fans !== null && `. ${fans} ${fans === 1 ? 'fan' : 'fans'} watching`}</p>}
+      <p className="note" role="status">{note}</p>
+    </div>
   );
 }
-
-export const Switch = ({ on, children, ...rest }) => (
-  <button type="button" className="item" aria-pressed={on} {...rest}>{children}<span aria-hidden="true">{on ? 'On' : 'Off'}</span></button>
-);
 
 // Reads the commentary aloud, like a radio. A quiet ball never interrupts, a big one does.
 function useSpokenCommentary(ball, on) {

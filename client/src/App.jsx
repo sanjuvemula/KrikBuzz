@@ -7,13 +7,14 @@ import BallFeed from './components/BallFeed.jsx';
 import ChatPanel from './components/ChatPanel.jsx';
 import Floating from './components/Floating.jsx';
 import LatestBall from './components/LatestBall.jsx';
-import Menu from './components/Menu.jsx';
 import Missed from './components/Missed.jsx';
 import PredictPanel from './components/PredictPanel.jsx';
 import RunsChart from './components/RunsChart.jsx';
 import Scoreboard, { Connection, Players } from './components/Scoreboard.jsx';
 import Scorecard from './components/Scorecard.jsx';
 import Tabs from './components/Tabs.jsx';
+import ThemeButton from './components/ThemeButton.jsx';
+import Toolbar from './components/Toolbar.jsx';
 import WinChance from './components/WinChance.jsx';
 import { api, getToken, loggedOut, saveToken } from './lib/api.js';
 import { useLiveMatch } from './lib/useLiveMatch.js';
@@ -24,7 +25,6 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState('live');
   const [onlyBig, setOnlyBig] = useState(false);
-  const menu = useRef(null);
   const accountDialog = useRef(null);
   const [accountMode, setAccountMode] = useState('guest');
   function openAccount(mode) {
@@ -60,12 +60,12 @@ export default function App() {
     <div className="app" data-tab={tab}>
       <header className="top">
         <h1>Krikbuzz</h1>
-        {balls.length > 0 && (
-          <>
-            <Connection status={status} savedAt={live.savedAt} />
-            <button type="button" className="outline" onClick={() => menu.current.showModal()}>Menu</button>
-          </>
-        )}
+        {balls.length > 0 && <Connection status={status} savedAt={live.savedAt} />}
+        <ThemeButton />
+        {user && <span className="account-name">{user.name}</span>}
+        {user
+          ? <button type="button" className="outline" onClick={logOut}>Log out</button>
+          : balls.length > 0 && <button type="button" className="outline" onClick={() => openAccount('login')}>Log in</button>}
       </header>
 
       <main>
@@ -75,6 +75,7 @@ export default function App() {
               <Scoreboard live={live} innings={innings} isAdmin={user?.role === 'admin'} />
               <LatestBall ball={balls.at(-1)} />
             </div>
+            <Toolbar live={live} now={innings.at(-1)} />
             <Missed missed={live.missed} onClose={live.closeMissed} />
             <Tabs
               active={tab}
@@ -83,7 +84,7 @@ export default function App() {
                 {
                   id: 'live',
                   label: 'Match',
-                  content: <BallFeed balls={balls} summaries={live.summaries} onlyBig={onlyBig} onShowAll={() => setOnlyBig(false)} />,
+                  content: <BallFeed balls={balls} summaries={live.summaries} onlyBig={onlyBig} onOnlyBig={setOnlyBig} />,
                 },
                 {
                   id: 'scorecard',
@@ -110,12 +111,6 @@ export default function App() {
         ) : <Waiting failed={status === 'failed'} />}
       </main>
 
-      {balls.length > 0 && (
-        <Menu
-          ref={menu} live={live} now={innings.at(-1)} user={user} onlyBig={onlyBig} onOnlyBig={setOnlyBig}
-          onLogIn={() => openAccount('login')} onLogOut={logOut}
-        />
-      )}
       <Floating reactions={live.reactions} />
       <Announcer ball={balls.at(-1)} />
       <AccountDialog ref={accountDialog} mode={accountMode} onMode={setAccountMode} onLogin={setUser} />

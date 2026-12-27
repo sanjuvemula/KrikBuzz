@@ -3,7 +3,7 @@ import { ballKind, ballMark, describeBall } from '../../../shared/describe.js';
 
 // One line for each ball. The newest ball is left out, because it has its own card above.
 // Only the newest over is open, so the page stays short. Big moments are few, so all of them show.
-export default function BallFeed({ balls, summaries, onlyBig, onShowAll }) {
+export default function BallFeed({ balls, summaries, onlyBig, onOnlyBig }) {
   const newest = balls.at(-1).seq;
   const overs = useMemo(() => groupByOver(balls), [balls]);
   const current = overs.find((over) => over.balls.some((ball) => ball.seq !== newest))?.key;
@@ -12,8 +12,8 @@ export default function BallFeed({ balls, summaries, onlyBig, onShowAll }) {
   return (
     <section>
       <h2 className="feed-title">
-        {onlyBig ? 'Big moments' : 'Earlier balls'}
-        {onlyBig && <button type="button" className="quiet" onClick={onShowAll}>Show every ball</button>}
+        Earlier balls
+        <button type="button" className="tool" aria-pressed={onlyBig} onClick={() => onOnlyBig(!onlyBig)}>Big moments only</button>
       </h2>
       {overs.map((over) => (
         <Over
