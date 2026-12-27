@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { buildInnings } from '../../shared/scoring.js';
 import AccountDialog, { GUEST_EMAIL } from './components/AccountDialog.jsx';
 import Announcer from './components/Announcer.jsx';
@@ -7,8 +8,8 @@ import BallFeed from './components/BallFeed.jsx';
 import ChatPanel from './components/ChatPanel.jsx';
 import Floating from './components/Floating.jsx';
 import LatestBall from './components/LatestBall.jsx';
-import Missed from './components/Missed.jsx';
 import LeaveDialog from './components/LeaveDialog.jsx';
+import Missed from './components/Missed.jsx';
 import PredictPanel from './components/PredictPanel.jsx';
 import RunsChart from './components/RunsChart.jsx';
 import Scoreboard, { Connection, Players } from './components/Scoreboard.jsx';
@@ -27,11 +28,12 @@ export default function App() {
   const [tab, setTab] = useState('live');
   const [onlyBig, setOnlyBig] = useState(false);
   const accountDialog = useRef(null);
-  const [accountMode, setAccountMode] = useState('guest');
   const leaveDialog = useRef(null);
+  const [accountMode, setAccountMode] = useState('guest');
   function openAccount(mode) {
-    setAccountMode(mode);
+    flushSync(() => setAccountMode(mode)); // so the right fields are there to put the cursor in
     accountDialog.current.showModal();
+    accountDialog.current.querySelector('input').focus();
   }
   const askToLogIn = () => openAccount('guest');
 
@@ -52,12 +54,12 @@ export default function App() {
   const gameBalls = useMemo(() => balls.filter((ball) => ball.game === game), [balls, game]);
   const innings = useMemo(() => buildInnings(gameBalls), [gameBalls]);
 
-  function logOut() {
-    saveToken(null);
   // A guest has no password, so there is no way back into the account.
   const isGuest = user?.email.endsWith(GUEST_EMAIL);
-    setUser(null);
+  function logOut() {
     leaveDialog.current.close();
+    saveToken(null);
+    setUser(null);
   }
 
   const person = { user, askToLogIn };
@@ -119,9 +121,9 @@ export default function App() {
       <Floating reactions={live.reactions} />
       <Announcer ball={balls.at(-1)} />
       <AccountDialog ref={accountDialog} mode={accountMode} onMode={setAccountMode} onLogin={setUser} />
+      <LeaveDialog ref={leaveDialog} onLeave={logOut} />
     </div>
   );
-      <LeaveDialog ref={leaveDialog} onLeave={logOut} />
 }
 
 function Waiting({ failed }) {

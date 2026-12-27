@@ -51,7 +51,7 @@ export default function AccountDialog({ ref, mode, onMode, onLogin }) {
         </div>
         {mode !== 'login' && <label>Your name<input name="name" autoComplete="nickname" maxLength={40} required /></label>}
         {mode === 'guest' ? (
-          <p className="soft">No email needed. You stay logged in on this phone for 7 days.</p>
+          <p className="soft">No email needed. You stay logged in on this device for 7 days.</p>
         ) : (
           <>
             <label>Email<input name="email" type="email" autoComplete="email" required /></label>
