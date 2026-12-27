@@ -26,7 +26,10 @@ export default function Scoreboard({ live, innings, isAdmin }) {
         <Moment ball={last} caughtUpTo={live.caughtUpTo} />
       </div>
 
-      <p className="situation">{last.result ?? situation(now)}</p>
+      <p className="situation">
+        {last.result ?? situation(now)}
+        {now.target === null && <small>Run rate {runRate(now.runs, now.legalBalls).toFixed(2)}</small>}
+      </p>
 
       <ol className="this-over" aria-label={`Over ${last.over}`}>
         {thisOver.map((ball) => (
