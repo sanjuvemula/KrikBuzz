@@ -10,5 +10,7 @@ if (!process.env.MONGODB_URI) {
   const { MongoMemoryServer } = await import('mongodb-memory-server');
   console.log('No MONGODB_URI, so starting a temporary database (the first run downloads it)...');
   process.env.MONGODB_URI = (await MongoMemoryServer.create()).getUri('krikbuzz');
+  const { addSampleFans } = await import('./sampleFans.js');
+  await addSampleFans(process.env.MONGODB_URI);
 }
 await import('../src/index.js');
