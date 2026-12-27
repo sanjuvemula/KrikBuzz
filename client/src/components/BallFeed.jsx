@@ -2,10 +2,12 @@ import { memo, useMemo, useState } from 'react';
 import { ballKind, ballMark, describeBall } from '../../../shared/describe.js';
 
 // One line for each ball. The newest ball is left out, because it has its own card above.
-// Only the newest over is open, so the page stays short. Big moments are few, so all of them show.
+// Only the newest over is open and a finished innings is one line, so the page stays short.
+// Big moments are few, so all of them show.
 export default function BallFeed({ balls, summaries, onlyBig, onOnlyBig }) {
   const newest = balls.at(-1).seq;
   const overs = useMemo(() => groupByOver(balls), [balls]);
+  const innings = groupByInnings(overs);
   const current = overs.find((over) => over.balls.some((ball) => ball.seq !== newest))?.key;
   const summaryOf = (ball) => ball.inningsEnd
     && summaries.find((one) => one.game === ball.game && one.innings === ball.innings);
@@ -15,12 +17,15 @@ export default function BallFeed({ balls, summaries, onlyBig, onOnlyBig }) {
         Earlier balls
         <button type="button" className="tool" aria-pressed={onlyBig} onClick={() => onOnlyBig(!onlyBig)}>Big moments only</button>
       </h2>
-      {overs.map((over) => (
-        <Over
-          key={over.key} balls={over.balls} onlyBig={onlyBig} startsOpen={onlyBig || over.key === current}
-          newest={over.balls[0].seq === newest ? newest : null}
-          summary={summaryOf(over.balls[0]) || null}
-        />
+      {innings.map((one, i) => (
+        <Innings key={one.key} last={one.overs[0].balls[0]} summary={summaryOf(one.overs[0].balls[0]) || null} isPast={i > 0} startsOpen={onlyBig}>
+          {one.overs.map((over) => (
+            <Over
+              key={over.key} balls={over.balls} onlyBig={onlyBig} startsOpen={onlyBig || over.key === current}
+              newest={over.balls[0].seq === newest ? newest : null}
+            />
+          ))}
+        </Innings>
       ))}
     </section>
   );
@@ -37,24 +42,53 @@ function groupByOver(balls) {
   return overs.reverse();
 }
 
+function groupByInnings(overs) {
+  const groups = [];
+  for (const over of overs) {
+    const [{ game, innings }] = over.balls;
+    const key = `${game}-${innings}`;
+    if (groups.at(-1)?.key !== key) groups.push({ key, overs: [] });
+    groups.at(-1).overs.push(over);
+  }
+  return groups;
+}
+
+// The innings being played shows its overs. An earlier one shows its summary, and its overs after a tap.
+function Innings({ last, summary, isPast, startsOpen, children }) {
+  const [chosen, setChosen] = useState(null);
+  const open = chosen ?? startsOpen;
+  return (
+    <>
+      {last.inningsEnd && <InningsEnd ball={last} summary={summary} />}
+      {isPast && (
+        <h3 className="fold">
+          <button type="button" aria-expanded={open} onClick={() => setChosen(!open)}>
+            {last.battingTeam}<span>every over</span><span>{last.score.runs}/{last.score.wickets}</span>
+          </button>
+        </h3>
+      )}
+      {(!isPast || open) && children}
+    </>
+  );
+}
+
 const isBig = (ball) => ['wicket', 'four', 'six'].includes(ballKind(ball));
 
-const sameOver = (before, after) => before.summary === after.summary && before.onlyBig === after.onlyBig && before.newest === after.newest
+const sameOver = (before, after) => before.onlyBig === after.onlyBig && before.newest === after.newest
   && before.startsOpen === after.startsOpen
   && before.balls.length === after.balls.length && before.balls.every((ball, i) => ball === after.balls[i]);
 
-const Over = memo(({ balls, summary, onlyBig, newest, startsOpen }) => {
+const Over = memo(({ balls, onlyBig, newest, startsOpen }) => {
   const [chosen, setChosen] = useState(null); // what the fan tapped wins
   const open = chosen ?? startsOpen;
   const last = balls[0];
   const shown = balls.filter((ball) => ball.seq !== newest && (!onlyBig || isBig(ball)));
-  if (!shown.length && !last.inningsEnd) return null;
+  if (!shown.length) return null;
   const runs = balls.reduce((sum, ball) => sum + ball.batRuns + ball.extraRuns, 0);
   const wickets = balls.filter((ball) => ball.wicket).length;
   return (
     <section className={`over ${open ? 'is-open' : ''}`}>
-      {last.inningsEnd && <InningsEnd ball={last} summary={summary} />}
-      <h3>
+      <h3 className="fold">
         <button type="button" aria-expanded={open} onClick={() => setChosen(!open)}>
           Over {last.over}
           <span>{count(runs, 'run')}{wickets > 0 && <strong>, {count(wickets, 'wicket')}</strong>}</span>
