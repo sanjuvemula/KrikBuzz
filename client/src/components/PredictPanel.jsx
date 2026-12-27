@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { nextOver } from '../../../shared/scoring.js';
 import { api } from '../lib/api.js';
 
@@ -10,6 +10,7 @@ export default function PredictPanel({ live, user, askToLogIn }) {
   const [mine, setMine] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const waiting = useRef(null); // picked before joining
   const last = balls.at(-1);
   const next = nextOver(last);
   const placed = mine.find((one) => sameOver(one, next));
@@ -26,7 +27,10 @@ export default function PredictPanel({ live, user, askToLogIn }) {
   useEffect(() => setError(''), [next.game, next.innings, next.over]);
 
   async function predict(bucket) {
-    if (!user) return askToLogIn();
+    if (!user) {
+      waiting.current = { ...next, bucket };
+      return askToLogIn();
+    }
     setBusy(true);
     setError('');
     try {
@@ -35,11 +39,21 @@ export default function PredictPanel({ live, user, askToLogIn }) {
       // The server sends the leaderboard after each over. Fetch it now, so a new fan is on it at once.
       return api(`${base}/leaderboard`).then((reply) => setLeaderboard(reply.leaderboard)).catch(() => {});
     } catch (problem) {
+      if (problem.status === 401) waiting.current = { ...next, bucket };
       return setError(problem.message);
     } finally {
       setBusy(false);
     }
   }
+
+  // Joining took a moment, so the pick only counts if its over is still the one to predict.
+  useEffect(() => {
+    const pick = waiting.current;
+    if (!user || !pick) return;
+    waiting.current = null;
+    if (sameOver(pick, next)) predict(pick.bucket);
+    else setError(`Over ${pick.over} has started. Pick again for over ${next.over}.`);
+  }, [user]);
 
   return (
     <div className="stack">
