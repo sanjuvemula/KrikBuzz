@@ -12,7 +12,7 @@ import LeaveDialog from './components/LeaveDialog.jsx';
 import Missed from './components/Missed.jsx';
 import PredictPanel from './components/PredictPanel.jsx';
 import RunsChart from './components/RunsChart.jsx';
-import Scoreboard, { Connection, Players } from './components/Scoreboard.jsx';
+import Scoreboard, { Connection, LastResult, Players } from './components/Scoreboard.jsx';
 import Scorecard from './components/Scorecard.jsx';
 import Tabs from './components/Tabs.jsx';
 import ThemeButton from './components/ThemeButton.jsx';
@@ -79,6 +79,7 @@ export default function App() {
         {balls.length > 0 ? (
           <>
             <div className="side">
+              <LastResult balls={balls} />
               <Scoreboard live={live} innings={innings} isAdmin={user?.role === 'admin'} />
               <LatestBall ball={balls.at(-1)} />
             </div>

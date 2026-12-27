@@ -109,6 +109,8 @@ main { max-width: 70rem; margin: auto; padding-inline: 1rem; }
 .admin { margin-top: 0.75rem; }
 .admin button { background: var(--cream); color: var(--red); }
 
+.last-result { padding: 0.7rem 1.4rem; border-radius: 4px; background: var(--green); color: var(--cream); }
+
 /* A big word slides across the score for fours, sixes and wickets. */
 .moment {
   position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none;

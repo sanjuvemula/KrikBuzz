@@ -50,6 +50,14 @@ function situation(now) {
   return `Need ${need} from ${left} ${left === 1 ? 'ball' : 'balls'}`;
 }
 
+// Matches follow each other without a break, so the last result stays through the first over.
+export function LastResult({ balls }) {
+  const last = balls.at(-1);
+  if (last.innings !== 1 || last.over !== 1) return null;
+  const result = balls.findLast((ball) => ball.game === last.game - 1 && ball.result)?.result;
+  return result ? <p className="last-result"><strong>{result}.</strong> The next match has started.</p> : null;
+}
+
 // Only the digits that change move.
 function Digits({ value }) {
   return String(value).split('').map((digit, place, digits) => (
