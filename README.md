@@ -10,12 +10,39 @@ Built by Sanju for India AI Open, Round 2 (Full Stack Developer, Build). MERN st
 **Website on Vercel:** https://krikbuzz-live-sandy-five.vercel.app. The same website, using the server on Render. The API and
 WebSocket are on the Render link.
 
+**How it works:** [ARCHITECTURE.md](ARCHITECTURE.md) has the diagrams, the data model and the trade-offs. It also explains
+[how a fan catches up](ARCHITECTURE.md#how-a-fan-catches-up), [how the AI is kept honest](ARCHITECTURE.md#how-the-ai-is-kept-honest)
+and [what breaks first at 100,000 fans](ARCHITECTURE.md#what-breaks-first-at-100000-fans).
+
+![The match on a computer](docs/match.png)
+
+| On a phone | Scorecard in the dark theme |
+|---|---|
+| <img src="docs/phone.png" alt="The match on a phone" width="240"> | <img src="docs/dark.png" alt="The scorecard in the dark theme" width="560"> |
+
+## Try it in 2 minutes
+
+1. Open the live link. The score is there at once, and a new ball comes every 2.5 seconds.
+2. **Predict:** pick the runs for the next over. All you need is a name. Your points come when that over ends.
+3. **Chat, then Ask the match:** ask "Who is the top scorer?", then "Who won the 2011 World Cup?". It answers the first and refuses the second.
+4. Turn off your internet for 10 seconds, then turn it on again. Every ball you missed comes back, in order.
+5. Log in as the admin (see [Test logins](#test-logins)) and press "Bowl a ball now" on the score card.
+
 ## Feature status
 
 "Live" means checked on the live link with `npm run check:live`, on top of the automated tests.
 
-On 26 Dec, 50 fans watched the live link for about 50 seconds. All 50 got every ball in order, the slowest
-after 564 ms. Ten of them were cut off halfway and got every ball they missed.
+`npm run loadtest` puts 50 fans on the live link. Ten of them are cut off halfway and must get every ball they missed.
+
+| Run | Fans with every ball, in order | Slowest ball |
+|---|---|---|
+| 26 Dec | 50 of 50 | 564 ms |
+| 27 Dec, minutes after a deploy | 50 of 50 | 1,880 ms |
+| 27 Dec, second run | 50 of 50 | 255 ms |
+| 27 Dec, third run | 50 of 50 | 319 ms |
+
+In the slow run one ball reached every fan late, over the 1 second goal. The cause is not known, and it did not happen
+again in the next two runs.
 
 | Requirement | Status | Where to look |
 |---|---|---|
@@ -48,9 +75,10 @@ npm run dev
 ```
 
 Open http://localhost:4000. With no `.env`, a temporary database starts by itself; the first run
-downloads it, and its data is gone when you stop. Only that temporary
-database gets seven made-up fans on the leaderboard and in the chat. To keep data and turn on the AI, copy
-`.env.example` to `.env` and fill it in.
+downloads it, and its data is gone when you stop. Only that
+temporary database gets seven made-up fans, on the leaderboard and in the chat.
+
+To keep data and turn on the AI, copy [`.env.example`](.env.example) to `.env` and fill it in.
 
 To work on the website with instant reload, also run `npm run dev:client` and open http://localhost:5173.
 
@@ -118,3 +146,4 @@ any over that has not started. The app offers the next one.
 | 27 Dec | Lost login, shorter ball list | An account that was gone left me stuck on an error, and the list of overs was too long to scroll. The assistant found the cause and wrote both changes | A login the server rejects now asks for a name again. Only the newest over is open, and a tap opens an older one | Spoiled a login on purpose in Chrome and joined again. Opened and closed overs in Chrome |
 | 27 Dec | Full check of the site | I asked for everything to be checked, even small things. The assistant found eight problems and fixed them after I agreed | Guests are asked before logging out, because they cannot get back in. A pick made before joining is kept. "Last over" means the last finished one | Each fix tried in Chrome, at phone widths too where it matters. A new test covers "last over" |
 | 27 Dec | Result, run rate, shorter list | The assistant suggested three more things and I said yes to all of them | The last result stays through the first over of the next match. The first innings shows its run rate. A finished innings is one line until you tap it | Watched a whole match end in Chrome on a faster local server. Phone layout checked at 320 and 390 px |
+| 27 Dec | Clearer documents | The labels in the architecture diagram overlapped, so I asked for a better one, and then what the README was missing. The assistant made both | Two simple diagrams instead of one. The README shows every live test run, also the slow one | Diagrams drawn in light and dark. Screenshots taken from the live link |
