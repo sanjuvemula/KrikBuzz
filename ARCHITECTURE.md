@@ -90,7 +90,7 @@ The rule: **the AI never writes a number that a fan sees as a fact.**
 
 | Feature | What the AI does | What code does |
 |---|---|---|
-| Ask the match | Reads the question and picks from 17 facts | Works out the fact from stored balls and writes the sentence. Refuses unknown facts, teams and players |
+| Ask the match | Reads the question and picks from 18 facts | Works out the fact from stored balls and writes the sentence. Refuses unknown facts, teams and players |
 | Commentary | Writes lines with blanks, such as `{batter} finds the gap at {zone}` | Fills in the names and the score. Throws away lines with numbers, names or events the ball does not prove |
 | Innings summary | Rewords three highlights that code wrote | Checks each one: same numbers, no new names. Otherwise keeps the original |
 | Chat moderation | Decides whether a message is abuse | Runs a word list first, and alone if the AI is down |
