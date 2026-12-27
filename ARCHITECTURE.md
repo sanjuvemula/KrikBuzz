@@ -1,24 +1,31 @@
 # Architecture
 
 ```mermaid
-flowchart LR
-  Fans["Fans' browsers (React)"] -- "HTTP: login, predict, chat, ask" --> API
-  Fans <-- "WebSocket: balls, chat, points, reactions" --> Hub
-  subgraph Server["One Node process"]
-    API["Express API"]
-    Match["LiveMatch (simulator)"]
-    Hub["WebSocket hub"]
-    After["After the ball: points, commentary, summary, alerts"]
+flowchart TB
+  Fans["<b>Fans' browsers</b><br/>React website"]
+
+  subgraph Server["One Node server"]
+    API["<b>Express API</b><br/>login, predictions,<br/>chat, questions"]
+    Hub["<b>WebSocket hub</b><br/>sends every ball<br/>to every fan"]
+    Match["<b>LiveMatch</b><br/>bowls a ball<br/>every 2.5 seconds"]
   end
-  API --> DB[(MongoDB)]
-  API -- "sort question, moderate" --> AI["AI service"]
-  Match -- "1. save ball" --> DB
-  Match -- "2. announce ball" --> Hub
-  Match -- "3. nobody waits for this" --> After
-  After --> AI
-  Hub -- "read missed balls" --> DB
-  Hub <-. "only with two servers" .-> Redis[(Redis)]
+
+  AI["<b>AI service</b><br/>commentary, questions,<br/>moderation"]
+  DB[("<b>MongoDB</b><br/>users, balls,<br/>predictions, chat")]
+  Redis[("<b>Redis</b><br/>only with<br/>two servers")]
+
+  Fans <-->|HTTP| API
+  Fans <-->|WebSocket| Hub
+  Hub --- Match
+  API --> AI
+  API --> DB
+  Match --> AI
+  Match --> DB
+  Hub <-.-> Redis
 ```
+
+The hub also reads missed balls from MongoDB when a fan reconnects. Wicket alerts go to phones through the
+browser's own push service.
 
 ## Website on Vercel
 
@@ -28,6 +35,23 @@ cannot run on Vercel, because it needs a process that never stops. On Vercel the
 inside it, so the first view takes one more request.
 
 ## The life of a ball
+
+```mermaid
+sequenceDiagram
+  participant F as Every fan
+  participant H as WebSocket hub
+  participant M as LiveMatch
+  participant D as MongoDB
+
+  M->>D: 1. Save the ball
+  D-->>M: Saved
+  M->>H: 2. Announce the ball
+  H->>F: 3. Send the ball
+  Note over F,D: The next ball does not wait for anything below
+  Note over M,D: 4. Points, AI commentary,<br/>summary, wicket alerts
+  M->>H: 5. Announce the updates
+  H->>F: 6. Send the updates
+```
 
 1. `delivery.js` picks a random result using weighted odds.
 2. `scoring.js` works out the new score on a copy.
