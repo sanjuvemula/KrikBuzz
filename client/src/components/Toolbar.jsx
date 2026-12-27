@@ -38,7 +38,7 @@ export default function Toolbar({ live, now }) {
     <div className="toolbar">
       <div className="emoji" role="group" aria-label="React with other fans">
         {Object.entries(REACTIONS).map(([name, emoji]) => (
-          <button key={name} type="button" aria-label={LABELS[name]} title={LABELS[name]} disabled={status !== 'live'} onClick={() => react(name)}>{emoji}</button>
+          <button key={name} type="button" data-reaction={name} aria-label={LABELS[name]} title={LABELS[name]} disabled={status !== 'live'} onClick={() => react(name)}>{emoji}</button>
         ))}
       </div>
       <div className="actions">
