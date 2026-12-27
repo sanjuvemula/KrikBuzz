@@ -135,6 +135,7 @@ main { max-width: 70rem; margin: auto; padding-inline: 1rem; }
 .toolbar p { font-size: 0.875rem; }
 .toolbar .note { font-weight: 700; }
 .toolbar .note:empty { display: none; }
+.choices { display: flex; gap: 0.5rem; margin-top: 1rem; }
 .emoji { display: grid; grid-template-columns: repeat(4, minmax(3.25rem, 1fr)); gap: 8px; }
 .emoji button { min-height: 44px; padding: 0; background: var(--sand); font-size: 1.5rem; line-height: 1; }
 .emoji button:hover { background: var(--rule); }

@@ -4,10 +4,12 @@ import { api, saveToken } from '../lib/api.js';
 const TITLES = { guest: 'Join the match', login: 'Log in', signup: 'Sign up' };
 const BUTTONS = { guest: 'Start playing', login: 'Log in', signup: 'Sign up' };
 
+export const GUEST_EMAIL = '@guest.krikbuzz.example';
+
 // A guest is a normal account with an email and password nobody has to remember.
 function guestAccount(name) {
   const secret = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return { name, email: `guest-${secret()}@guest.krikbuzz.example`, password: secret() };
+  return { name, email: `guest-${secret()}${GUEST_EMAIL}`, password: secret() };
 }
 
 export default function AccountDialog({ ref, mode, onMode, onLogin }) {

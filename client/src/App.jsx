@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildInnings } from '../../shared/scoring.js';
-import AccountDialog from './components/AccountDialog.jsx';
+import AccountDialog, { GUEST_EMAIL } from './components/AccountDialog.jsx';
 import Announcer from './components/Announcer.jsx';
 import AskPanel from './components/AskPanel.jsx';
 import BallFeed from './components/BallFeed.jsx';
@@ -8,6 +8,7 @@ import ChatPanel from './components/ChatPanel.jsx';
 import Floating from './components/Floating.jsx';
 import LatestBall from './components/LatestBall.jsx';
 import Missed from './components/Missed.jsx';
+import LeaveDialog from './components/LeaveDialog.jsx';
 import PredictPanel from './components/PredictPanel.jsx';
 import RunsChart from './components/RunsChart.jsx';
 import Scoreboard, { Connection, Players } from './components/Scoreboard.jsx';
@@ -27,6 +28,7 @@ export default function App() {
   const [onlyBig, setOnlyBig] = useState(false);
   const accountDialog = useRef(null);
   const [accountMode, setAccountMode] = useState('guest');
+  const leaveDialog = useRef(null);
   function openAccount(mode) {
     setAccountMode(mode);
     accountDialog.current.showModal();
@@ -52,7 +54,10 @@ export default function App() {
 
   function logOut() {
     saveToken(null);
+  // A guest has no password, so there is no way back into the account.
+  const isGuest = user?.email.endsWith(GUEST_EMAIL);
     setUser(null);
+    leaveDialog.current.close();
   }
 
   const person = { user, askToLogIn };
@@ -64,7 +69,7 @@ export default function App() {
         <ThemeButton />
         {user && <span className="account-name">{user.name}</span>}
         {user
-          ? <button type="button" className="outline" onClick={logOut}>Log out</button>
+          ? <button type="button" className="outline" onClick={() => (isGuest ? leaveDialog.current.showModal() : logOut())}>Log out</button>
           : balls.length > 0 && <button type="button" className="outline" onClick={() => openAccount('login')}>Log in</button>}
       </header>
 
@@ -116,6 +121,7 @@ export default function App() {
       <AccountDialog ref={accountDialog} mode={accountMode} onMode={setAccountMode} onLogin={setUser} />
     </div>
   );
+      <LeaveDialog ref={leaveDialog} onLeave={logOut} />
 }
 
 function Waiting({ failed }) {
