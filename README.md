@@ -31,9 +31,9 @@ after 564 ms. Ten of them were cut off halfway and got every ball they missed.
 | Bonus: offline scorecard (PWA) | Live | `client/public/sw.js` |
 | Extra: the score is already in the page, so a new visitor sees it before the live connection opens | Live | `server/src/lib/firstPage.js` |
 | Extra: win chance, from 400 simulated finishes after every ball | Live | `shared/forecast.js` |
-| Extra: reactions that every fan sees, and joining with only a name | Live | `client/src/components/Menu.jsx`, `Floating.jsx`, `AccountDialog.jsx` |
+| Extra: reactions that every fan sees, and joining with only a name | Live | `client/src/components/Toolbar.jsx`, `Floating.jsx`, `AccountDialog.jsx` |
 | Extra: runs chart, big moments only, what you missed while away, dark theme, sharing | Live, but sharing was only tried on a computer, where it copies the score | `client/src/components` |
-| Extra: commentary read aloud | Tested locally on a computer. Not yet tried on a phone | `client/src/components/Menu.jsx` |
+| Extra: commentary read aloud | Tested locally on a computer. Not yet tried on a phone | `client/src/components/Toolbar.jsx` |
 | Bonus: wicket notifications | Live, checked in Edge on Windows. Not yet tried on a phone | `server/src/services/push.js` |
 | Bonus: voice "Ask the match" | Live. It listens, answers and speaks, but was only tried with a computer voice, which Chrome misheard | `client/src/components/AskPanel.jsx` |
 
@@ -48,7 +48,8 @@ npm run dev
 ```
 
 Open http://localhost:4000. With no `.env`, a temporary database starts by itself; the first run
-downloads it, and its data is gone when you stop. To keep data and turn on the AI, copy
+downloads it, and its data is gone when you stop. Only that temporary
+database gets seven made-up fans on the leaderboard and in the chat. To keep data and turn on the AI, copy
 `.env.example` to `.env` and fill it in.
 
 To work on the website with instant reload, also run `npm run dev:client` and open http://localhost:5173.
@@ -112,3 +113,6 @@ any over that has not started. The app offers the next one.
 | 26 Dec | Live commentary | I wanted real commentary when someone is watching. The assistant found that live lines knew only the kind of ball, and changed it | Code picks one true fact about the moment and the AI builds the sentence around it, without seeing the numbers | A test compares the fact with a recount for every ball of ten matches. 14 of 14 lines from the real AI passed the checks. It also wrote "into the cover", so code now removes that "the" |
 | 26 Dec | New design, Vercel | I found the page bland and messy, and approved a night match theme. It still looked dull and cluttered to me, so I asked to see themes first and chose the printed match programme look from four previews. The assistant made the previews and wrote both versions | Cream, red and green in every match. The main page has only the score, the newest ball and one line for each older ball. Everything else is in four tabs and one menu | Every screen looked at in Chrome at 320, 390, 768 and 1280 px, with the axe accessibility checker |
 | 26 Dec | Dark theme | I asked for a dark theme as well. The assistant wrote it | A switch in the menu. Cream stays the default and the choice is remembered | Every tab checked in both themes in Chrome with the axe accessibility checker |
+| 27 Dec | No more menu | The menu felt awkward in the middle of the screen, so I first had it moved to the side, then asked for it to go and for each feature to have its own place. The assistant wrote both versions | Reactions, listening, wicket alerts and sharing are in a bar with the match. Theme and login are in the header, and big moments is above the overs | Every button tried in Chrome on a computer, except wicket alerts. Layout measured at 320, 390 and 768 px |
+| 27 Dec | Sample fans | I wanted the leaderboard and the chat to have something in them when I run the app. The assistant wrote them | Only the temporary local database gets them, so the live link shows only real fans | Read both from a running local server |
+| 27 Dec | Lost login, shorter ball list | An account that was gone left me stuck on an error, and the list of overs was too long to scroll. The assistant found the cause and wrote both changes | A login the server rejects now asks for a name again. Only the newest over is open, and a tap opens an older one | Spoiled a login on purpose in Chrome and joined again. Opened and closed overs in Chrome |
